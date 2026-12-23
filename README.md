@@ -17,7 +17,7 @@ A free, open-source music player for Android, with no ads. It plays YouTube Musi
 
 ## Get it
 
-Download `VelvetPlay.apk` from the [latest release](https://github.com/Sumit20079/VelvetPlay/releases/latest). It works on Android 8 and later. After that, updates arrive inside the app.
+Download the `.apk` file from the [latest release](https://github.com/Sumit20079/VelvetPlay/releases/latest). It works on Android 8 and later. After that, updates arrive inside the app.
 
 ## Build it
 

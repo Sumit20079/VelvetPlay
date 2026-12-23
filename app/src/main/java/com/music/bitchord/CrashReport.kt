@@ -28,8 +28,7 @@ import kotlin.system.exitProcess
  */
 object CrashReport {
     private const val EXTRA = "report"
-    /** Always the newest release's file, whatever its number. */
-    private const val NEWEST = "https://github.com/Sumit20079/VelvetPlay/releases/latest/download/VelvetPlay.apk"
+    private const val NEWEST = "https://github.com/Sumit20079/VelvetPlay/releases/latest"
     private const val MAX = 60_000 // Binder refuses an intent much over this
 
     /** True in the crash screen's own process, which must not start the rest of the app. */
