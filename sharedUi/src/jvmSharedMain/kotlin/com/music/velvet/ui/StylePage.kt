@@ -1,0 +1,195 @@
+package com.music.velvet.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.*
+import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.bitchord.ui.haptics.Haptic
+import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.player.rememberRemoteArtworkUrl
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** How the app looks: the player, the letters, the colours, and the icon it is opened with. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StylePage(
+    /** Stands in the previews: what is playing, or what was last. */
+    song: Song?,
+    contentPadding: PaddingValues,
+    movingCovers: Boolean,
+    onMovingCovers: (Boolean) -> Unit,
+    movingOnMobile: Boolean,
+    onMovingOnMobile: (Boolean) -> Unit,
+    /** Null where the platform has no icons to choose from. */
+    icons: (@Composable () -> Unit)? = null,
+) {
+    val haptics = rememberHaptics()
+    val tint = LocalTint.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding)) {
+        PageName(stringResource(Res.string.style))
+
+        Section(Res.string.style_player)
+        val art = song?.let { rememberRemoteArtworkUrl(it) }
+        LazyRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(Look.entries) { look ->
+                val on = look == Style.look
+                Column(Modifier.width(132.dp).tap { haptics.play(Haptic.Select); Style.wear(look) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.fillMaxWidth().height(232.dp).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(tint.mid, tint.deep)))
+                            .border(if (on) 3.dp else 1.dp, if (on) tint.accent else Color.White.copy(alpha = .12f), RoundedCornerShape(28.dp)),
+                    ) { LookPreview(look, song ?: SAMPLE, art) }
+                    Text(stringResource(look.label), Modifier.padding(top = 8.dp), if (on) tint.accent else Color.White, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+        }
+
+        Section(Res.string.style_letters)
+        FlowRow(Modifier.padding(horizontal = PAGE_GUTTER), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
+            for (letters in Lettering.entries) {
+                val on = letters == Style.lettering
+                val ink = if (on) tint.deep else Color.White
+                Column(
+                    Modifier.weight(1f).tap { haptics.play(Haptic.Select); Style.wear(letters) }.clip(RoundedCornerShape(24.dp))
+                        .background(if (on) tint.accent else Color.White.copy(alpha = .08f)).padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("Aa", color = ink, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = face(letters), fontWeight = FontWeight.W800))
+                    Text(stringResource(letters.label), color = ink.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium.copy(fontFamily = face(letters)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
+        Section(Res.string.style_colours)
+        Row(Modifier.padding(horizontal = PAGE_GUTTER), Arrangement.spacedBy(8.dp)) {
+            Pill(stringResource(Res.string.style_colour_cover), Style.hue == null) { haptics.play(Haptic.Select); Style.paint(null) }
+            Pill(stringResource(Res.string.style_colour_own), Style.hue != null, Icons.Rounded.Palette) { haptics.play(Haptic.Select); if (Style.hue == null) Style.paint(HUES[4]) }
+        }
+        FlowRow(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 14.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp), maxItemsInEachRow = 6) {
+            for (hue in HUES) {
+                val swatch = tintOf(listOf(Color.hsl(hue.toFloat(), .62f, .5f)))
+                val on = Style.hue == hue
+                Row(
+                    Modifier.weight(1f).tap { haptics.play(Haptic.Select); Style.paint(hue) }.height(52.dp).clip(RoundedCornerShape(18.dp))
+                        .border(if (on) 3.dp else 0.dp, if (on) Color.White else Color.Transparent, RoundedCornerShape(18.dp)),
+                ) {
+                    Box(Modifier.weight(1f).fillMaxSize().background(swatch.mid))
+                    Box(Modifier.weight(1f).fillMaxSize().background(swatch.accent))
+                }
+            }
+        }
+
+        SettingBlock(above = 28.dp) {
+            SettingRow(stringResource(Res.string.style_moving), Icons.Rounded.Animation, stringResource(Res.string.style_moving_detail), checked = movingCovers, onCheck = onMovingCovers)
+            if (movingCovers) SettingRow(stringResource(Res.string.style_moving_mobile), checked = movingOnMobile, onCheck = onMovingOnMobile)
+        }
+
+        if (icons != null) {
+            Section(Res.string.style_icon)
+            icons()
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** One icon to open the app with: [picture] is the icon itself. */
+@Composable
+fun IconChoice(name: String, on: Boolean, modifier: Modifier, onClick: () -> Unit, picture: @Composable (Modifier) -> Unit) {
+    val tint = LocalTint.current
+    Column(modifier.tap(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(70.dp).border(if (on) 3.dp else 0.dp, if (on) tint.accent else Color.Transparent, RoundedCornerShape(23.dp)).padding(5.dp).clip(RoundedCornerShape(18.dp))) { picture(Modifier.fillMaxSize()) }
+        Text(name, Modifier.padding(top = 6.dp), if (on) tint.accent else Color.White.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Section(name: StringResource) =
+    Text(stringResource(name), Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 26.dp, bottom = 13.dp), Color.White, style = MaterialTheme.typography.headlineMedium)
+
+/** The look in small: the real cover, record or tape, over stand-ins for what is under it. */
+@Composable
+private fun LookPreview(look: Look, song: Song, art: String?) {
+    val tint = LocalTint.current
+    Box(Modifier.fillMaxWidth().height(if (look == Look.LYRICS) 162.dp else 132.dp), Alignment.Center) {
+        when (look) {
+            Look.VELVET -> Cover(art, 400, Modifier.fillMaxSize().melt(.5f), RoundedCornerShape(0.dp))
+            Look.LYRICS -> Column(Modifier.fillMaxSize().padding(14.dp), Arrangement.spacedBy(9.dp)) {
+                Cover(art, 200, Modifier.size(26.dp), RoundedCornerShape(9.dp))
+                for ((width, alpha) in listOf(.7f to .3f, .92f to .95f, .55f to .95f, .8f to .3f, .62f to .3f)) Bar(width, 11, Color.White.copy(alpha = alpha))
+            }
+            else -> Stage(look, song, art, false, { .3f }, Modifier.fillMaxSize().padding(if (look == Look.CASSETTE) 9.dp else 13.dp))
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), if (look == Look.MINIMAL) Alignment.CenterHorizontally else Alignment.Start) {
+        if (look != Look.LYRICS) Bar(.62f, 9, Color.White)
+        if (look != Look.LYRICS) Bar(.4f, 6, tint.accent)
+        Row(Modifier.fillMaxWidth().padding(top = 9.dp), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            val plain = look == Look.CLASSIC || look == Look.MINIMAL
+            if (look != Look.MINIMAL) Box(Modifier.size(if (plain) 14.dp else 22.dp, if (plain) 14.dp else 26.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = if (plain) .5f else .14f)))
+            Box((if (plain) Modifier.size(32.dp) else Modifier.weight(1f).height(26.dp)).clip(RoundedCornerShape(if (plain) 16.dp else 9.dp)).background(tint.accent))
+            if (look != Look.MINIMAL) Box(Modifier.size(if (plain) 14.dp else 22.dp, if (plain) 14.dp else 26.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = if (plain) .5f else .14f)))
+        }
+    }
+}
+
+@Composable
+private fun Bar(width: Float, height: Int, colour: Color) = Box(Modifier.fillMaxWidth(width).height(height.dp).clip(RoundedCornerShape(4.dp)).background(colour))
+
+private val SAMPLE = Song(videoId = "", title = "Velvet Play", artist = "", thumbnailUrl = null, durationText = null)
+
+/** Round the wheel, evenly to the eye rather than by degrees. */
+private val HUES = listOf(352, 14, 32, 48, 84, 140, 166, 190, 212, 236, 268, 312)
+
+private val Look.label get() = when (this) {
+    Look.VELVET -> Res.string.look_velvet
+    Look.VINYL -> Res.string.look_vinyl
+    Look.CASSETTE -> Res.string.look_cassette
+    Look.LYRICS -> Res.string.look_lyrics
+    Look.MINIMAL -> Res.string.look_minimal
+    Look.CLASSIC -> Res.string.look_classic
+}
+
+private val Lettering.label get() = when (this) {
+    Lettering.VELVET -> Res.string.letters_velvet
+    Lettering.ROUND -> Res.string.letters_round
+    Lettering.SHARP -> Res.string.letters_sharp
+    Lettering.BOOK -> Res.string.letters_book
+    Lettering.HAND -> Res.string.letters_hand
+    Lettering.PHONE -> Res.string.letters_phone
+}

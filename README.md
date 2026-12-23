@@ -1,0 +1,44 @@
+# Velvet Play
+
+A free, open-source music player for Android, with no ads. It plays YouTube Music and the songs you own.
+
+![Home, two of the six players, lyrics and your taste](docs/look.png)
+
+## What it does
+
+- **Six players**: Velvet, Vinyl, Cassette, Lyrics first, Minimal and Classic. Each works sideways too.
+- **Your style**: six sets of letters, colours from the cover or one you pick, and eight app icons.
+- **Your taste**: say what you want more of, less of, or never again. Home, radio and the queue follow it.
+- **Playlists that fill themselves**: On repeat, Forgotten favourites and Late night.
+- **Offline**: your most played songs are saved for you, on Wi-Fi or on mobile data too.
+- **What's this song?** names the song playing in the room.
+- **Tools**: ringtone maker, focus timer, playlist clean-up, voice search, and a taste match with a friend.
+- **Listen Together**, an equalizer, songs mixed into each other, and lyrics in time with the music.
+
+## Get it
+
+Download `VelvetPlay.apk` from the [latest release](https://github.com/Sumit20079/VelvetPlay/releases/latest). It works on Android 8 and later. After that, updates arrive inside the app.
+
+## Build it
+
+You need JDK 17 and the Android SDK.
+
+```bash
+./gradlew :app:assembleProdRelease
+```
+
+Tests are run with `./gradlew :shared:jvmTest :sharedUi:jvmTest :app:testProdReleaseUnitTest`.
+
+## Credits
+
+Velvet Play is a modified version of [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh and [its contributors](https://github.com/kushagrasinghx/BitChord/graphs/contributors), first changed in December 2026 and taken from commit `7fea3d11b6`. The playing, the YouTube Music connection and much more is their work. What is new or rewritten here is mostly in the `com.music.velvet` packages. Please report Velvet Play bugs here, not to them.
+
+It leaves out BitChord's addon servers, downloadable modules and JioSaavn source.
+
+The song finder's fingerprint follows the format worked out by [SongRec](https://github.com/marin-m/SongRec) and [shazamio](https://github.com/shazamio/ShazamIO). Fonts are listed in [FONT-LICENSES.txt](sharedUi/FONT-LICENSES.txt).
+
+Velvet Play is not affiliated with YouTube, Google, Shazam or BitChord.
+
+## License
+
+[GPL-3.0](LICENSE), the same as BitChord.

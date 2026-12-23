@@ -1,0 +1,7 @@
+<!-- Velvet Play's mark, as on the app icon: a V with a dot, somebody with both arms up. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="18dp"
+    android:viewportWidth="100" android:viewportHeight="90">
+    <path android:pathData="M18,24 L50,78 L82,24" android:strokeColor="#FFFFFFFF" android:strokeWidth="22" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M37.500,20 a12.500,12.500 0 1,0 25,0 a12.500,12.500 0 1,0 -25,0 Z" android:fillColor="#FFFFFFFF" />
+</vector>

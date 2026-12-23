@@ -1,0 +1,269 @@
+package com.music.bitchord.ui.components
+
+import androidx.compose.ui.draw.alpha
+import com.music.velvet.ui.tap
+import com.music.velvet.ui.LocalTint
+import com.music.bitchord.ui.player.panelColor
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.halilibo.richtext.markdown.Markdown
+import com.halilibo.richtext.ui.RichTextStyle
+import com.halilibo.richtext.ui.material3.RichText
+import com.music.bitchord.R
+import com.music.bitchord.data.AppUpdateChecker
+import com.music.bitchord.data.settings.AppSettings
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
+
+/** UIAlertController's own metrics: fixed narrow width, 14pt corner, 44pt rows. */
+internal val ALERT_WIDTH = 330.dp
+internal val ALERT_CORNER = 36.dp
+internal val ACTION_HEIGHT = 54.dp
+
+/**
+ * The dim behind the alert. Flat on purpose — the glass is the card, and
+ * blurring the wallpaper *behind* it too leaves nothing for the card to be
+ * frosted against, which is what made this read as a grey box before.
+ */
+internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
+
+private val DOWNLOAD_ROW_HEIGHT = 4.dp
+
+/** How much of the card's height the release notes are allowed to fill before scrolling. */
+private val NOTES_MAX_HEIGHT = 220.dp
+
+/**
+ * A newer version is out: fetched here, with its progress shown, then handed to
+ * the phone to install. Leaving it is as easy as starting it, and a download
+ * goes on behind it.
+ */
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+fun UpdateAvailableDialog(
+    version: String,
+    notes: String?,
+    hazeState: HazeState,
+    onDismiss: () -> Unit,
+    onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstall: () -> Unit,
+    onOpenReleasePage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
+    val shape = RoundedCornerShape(ALERT_CORNER)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(SCRIM_COLOR)
+            // Tapping the scrim reads the same as Remind Me Later — nothing
+            // about this update is mandatory, so backing out of it should be as
+            // easy as getting into it. Mid-download it only closes the sheet;
+            // the download keeps going and the top-bar icon reopens this.
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(ALERT_WIDTH)
+                .clip(shape)
+                .background(panelColor)
+                // Swallows the tap before it reaches the scrim behind, so
+                // touching the card itself never dismisses it.
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = {},
+                )
+                .padding(bottom = 10.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 19.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.software_update),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.W600,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = when (state) {
+                        is AppUpdateChecker.DownloadState.Downloading ->
+                            stringResource(R.string.update_downloading_body, version)
+                        is AppUpdateChecker.DownloadState.Ready ->
+                            stringResource(R.string.update_ready_body, version)
+                        is AppUpdateChecker.DownloadState.Failed ->
+                            stringResource(R.string.update_failed_body, version)
+                        else ->
+                            stringResource(R.string.update_available_body, version)
+                    },
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+
+                // The download's progress, drawn as a thin fill across a
+                // hairline track — same weight as [AlertRule], so it reads as
+                // part of the card rather than a widget bolted onto it.
+                val downloading = state as? AppUpdateChecker.DownloadState.Downloading
+                if (downloading != null || state is AppUpdateChecker.DownloadState.Failed) {
+                    Box(
+                        Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth()
+                            .height(DOWNLOAD_ROW_HEIGHT)
+                            .clip(RoundedCornerShape(DOWNLOAD_ROW_HEIGHT / 2))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+                    ) {
+                        if (downloading != null && downloading.fraction > 0f) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(downloading.fraction)
+                                    .height(DOWNLOAD_ROW_HEIGHT)
+                                    .clip(RoundedCornerShape(DOWNLOAD_ROW_HEIGHT / 2))
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                        }
+                    }
+                }
+                if (state is AppUpdateChecker.DownloadState.Failed) {
+                    Text(
+                        text = (state as AppUpdateChecker.DownloadState.Failed).message,
+                        modifier = Modifier.padding(top = 6.dp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                // The release's own notes, rendered as Markdown rather than
+                // dumped as raw text — GitHub release bodies lean on headings,
+                // bullet lists and bold for the changelog, and those are the
+                // whole point of reading this before installing.
+                if (!notes.isNullOrBlank()) {
+                    AlertRule(modifier = Modifier.padding(top = 12.dp))
+                    Text(
+                        text = stringResource(R.string.whats_new),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.W600,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Start,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .heightIn(max = NOTES_MAX_HEIGHT)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        // RichText's Material3 Text leans on LocalContentColor,
+                        // which nothing here provides — this card is a plain
+                        // Column.background(...), not a Surface, so without
+                        // this the notes render at LocalContentColor's black
+                        // default regardless of theme.
+                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                            RichText(style = RichTextStyle.Default) {
+                                Markdown(notes)
+                            }
+                        }
+                    }
+                }
+            }
+
+            when (state) {
+                is AppUpdateChecker.DownloadState.Downloading -> {
+                    AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onCancelDownload)
+                }
+                is AppUpdateChecker.DownloadState.Ready -> {
+                    AlertAction(label = stringResource(R.string.install_now), emphasised = true, onClick = onInstall)
+                    AlertRule()
+                    AlertAction(label = stringResource(R.string.later), emphasised = false, onClick = onDismiss)
+                }
+                is AppUpdateChecker.DownloadState.Failed -> {
+                    AlertAction(label = stringResource(R.string.try_again), emphasised = true, onClick = onDownload)
+                    AlertRule()
+                    AlertAction(label = stringResource(R.string.open_releases_page), emphasised = false, onClick = onOpenReleasePage)
+                }
+                else -> {
+                    AlertAction(label = stringResource(R.string.download_now), emphasised = true, onClick = onDownload)
+                    AlertRule()
+                    AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = onDismiss)
+                }
+            }
+        }
+    }
+}
+
+/** One of an alert's answers, as a block. The likely one is filled with the song's colour, and one that deletes is red. */
+@Composable
+internal fun AlertAction(
+    label: String,
+    emphasised: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+) {
+    val tint = LocalTint.current
+    val red = MaterialTheme.colorScheme.error
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).tap(enabled = enabled, onClick = onClick).height(ACTION_HEIGHT)
+            .clip(RoundedCornerShape(22.dp)).background(if (emphasised) (if (destructive) red else tint.accent) else Color.White.copy(alpha = 0.1f)).alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (emphasised) tint.deep else if (destructive) red else Color.White, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** A breath between an alert's parts: the last one gives the blocks above room from the edge. */
+@Composable
+internal fun AlertRule(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(4.dp))

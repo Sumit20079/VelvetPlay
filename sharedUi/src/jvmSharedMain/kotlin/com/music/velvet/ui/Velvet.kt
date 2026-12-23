@@ -1,0 +1,305 @@
+package com.music.velvet.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.anek_bold
+import com.music.bitchord.sharedui.resources.anek_extrabold
+import com.music.bitchord.sharedui.resources.anek_medium
+import com.music.bitchord.sharedui.resources.anek_regular
+import com.music.bitchord.sharedui.resources.anek_semibold
+import com.music.bitchord.sharedui.resources.hand_regular
+import com.music.bitchord.sharedui.resources.book_extrabold
+import com.music.bitchord.sharedui.resources.book_semibold
+import com.music.bitchord.sharedui.resources.book_regular
+import com.music.bitchord.sharedui.resources.sharp_extrabold
+import com.music.bitchord.sharedui.resources.sharp_semibold
+import com.music.bitchord.sharedui.resources.sharp_regular
+import com.music.bitchord.sharedui.resources.round_extrabold
+import com.music.bitchord.sharedui.resources.round_semibold
+import com.music.bitchord.sharedui.resources.round_regular
+import com.music.bitchord.ui.player.artworkPalette
+import com.music.bitchord.ui.player.cachedArtworkPalette
+import org.jetbrains.compose.resources.Font
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The four colours the whole app wears, taken from the cover that is playing:
+ * [deep] is the page, [mid] its light at the top, [lift] anything raised off
+ * it, and [accent] what is switched on or can be pressed.
+ */
+@Immutable
+data class Tint(val deep: Color, val mid: Color, val lift: Color, val accent: Color)
+
+/** Midnight green and cream, for when nothing is playing. */
+val HouseTint = Tint(Color(0xFF061512), Color(0xFF0F3B33), Color(0xFF1B5247), Color(0xFFF3E3C2))
+
+val LocalTint = staticCompositionLocalOf { HouseTint }
+
+/** The cover the app is dressed from: set by whoever knows what is playing, read by the theme above them. */
+object NowCover {
+    var url by mutableStateOf<String?>(null)
+}
+
+/**
+ * [colors] come most-used first. The first with real colour in it leads: judged
+ * by chroma, since a cream sun counts as fully saturated and would turn the page
+ * under a red sky olive.
+ */
+internal fun tintOf(colors: List<Color>): Tint {
+    val lead = colors.firstOrNull { it.chroma() > .27f } ?: colors.maxBy { it.chroma() }
+    val (h, s) = lead.hueSaturation()
+    // The light on the cover, a moon or a lamp, makes a better accent than the
+    // same colour again. A cover without one gets its own colour, lit.
+    val light = colors.firstOrNull { it.luminance() > .5f && it.chroma() > .12f } ?: lead
+    val (ah, accentS) = light.hueSaturation()
+    // A black and white cover stays black and white, a neon one is calmed down.
+    val c = if (s < .1f) s else s.coerceIn(.34f, .68f)
+    return Tint(
+        deep = Color.hsl(h, c * .8f, .065f),
+        mid = Color.hsl(h, c, .235f),
+        lift = Color.hsl(h, c * .8f, .3f),
+        accent = Color.hsl(ah, if (accentS < .1f) accentS else accentS.coerceIn(.6f, .86f), .82f),
+    )
+}
+
+private fun Color.chroma(): Float = max(red, max(green, blue)) - min(red, min(green, blue))
+
+private fun Color.hueSaturation(): Pair<Float, Float> {
+    val hi = max(red, max(green, blue))
+    val lo = min(red, min(green, blue))
+    val d = hi - lo
+    if (d < .001f) return 0f to 0f
+    val h = when (hi) {
+        red -> ((green - blue) / d + 6f) % 6f
+        green -> (blue - red) / d + 2f
+        else -> (red - green) / d + 4f
+    } * 60f
+    // Weighed down near black and white, where a "saturated" colour is only noise.
+    return h to d / (1f - kotlin.math.abs(hi + lo - 1f)).coerceAtLeast(.25f)
+}
+
+/** The tint of the cover at [url]. Holds the last one until the next is read, so a skip never flashes. */
+@Composable
+fun rememberTint(url: String?): Tint {
+    // One colour chosen for everything: no cover is read at all.
+    Style.hue?.let { hue -> return remember(hue) { tintOf(listOf(Color.hsl(hue.toFloat(), .62f, .5f))) } }
+    val context = LocalPlatformContext.current
+    // What is worn around this, until its own is read: the house colours at the top of the app.
+    val around = LocalTint.current
+    var tint by remember { mutableStateOf(cachedArtworkPalette(url)?.let { tintOf(it.colors) } ?: around) }
+    LaunchedEffect(url) {
+        tint = url?.let { artworkPalette(context, it) }?.let { tintOf(it.colors) } ?: around
+    }
+    return tint
+}
+
+/** Material's colours in this tint, so every page of the app wears it, not only the ones drawn here. */
+fun Tint.colorScheme(): ColorScheme {
+    val (h, s) = mid.hueSaturation()
+    fun grey(light: Float, sat: Float = .3f) = Color.hsl(h, min(s, sat), light)
+    return darkColorScheme(
+        primary = accent,
+        onPrimary = deep,
+        primaryContainer = lift,
+        onPrimaryContainer = accent,
+        secondary = accent,
+        onSecondary = deep,
+        background = deep,
+        onBackground = grey(.97f),
+        surface = grey(.1f, .4f),
+        onSurface = grey(.97f),
+        surfaceVariant = grey(.17f, .4f),
+        onSurfaceVariant = grey(.74f, .22f),
+        surfaceContainer = grey(.13f, .4f),
+        surfaceContainerHigh = grey(.16f, .4f),
+        surfaceContainerHighest = grey(.19f, .4f),
+        outline = grey(.24f, .3f),
+        outlineVariant = grey(.2f, .3f),
+    )
+}
+
+/** The chosen lettering. The first is Anek: Latin, Bengali and Devanagari drawn as one family, so mixed titles sit on one line. */
+@Composable
+fun face(lettering: Lettering = Style.lettering): FontFamily {
+    val fonts = when (lettering) {
+        Lettering.VELVET -> arrayOf(
+            Font(Res.font.anek_regular, FontWeight.W400), Font(Res.font.anek_medium, FontWeight.W500), Font(Res.font.anek_semibold, FontWeight.W600),
+            Font(Res.font.anek_bold, FontWeight.W700), Font(Res.font.anek_extrabold, FontWeight.W800),
+        )
+        Lettering.ROUND -> arrayOf(Font(Res.font.round_regular, FontWeight.W400), Font(Res.font.round_semibold, FontWeight.W600), Font(Res.font.round_extrabold, FontWeight.W800))
+        Lettering.SHARP -> arrayOf(Font(Res.font.sharp_regular, FontWeight.W400), Font(Res.font.sharp_semibold, FontWeight.W600), Font(Res.font.sharp_extrabold, FontWeight.W800))
+        Lettering.BOOK -> arrayOf(Font(Res.font.book_regular, FontWeight.W400), Font(Res.font.book_semibold, FontWeight.W600), Font(Res.font.book_extrabold, FontWeight.W800))
+        Lettering.HAND -> arrayOf(Font(Res.font.hand_regular, FontWeight.W400))
+        Lettering.PHONE -> return FontFamily.Default
+    }
+    return remember(*fonts) { FontFamily(*fonts) }
+}
+
+/** Big and tight at the top, open at the bottom. */
+fun velvetType(family: FontFamily, spaced: Boolean = true): Typography {
+    fun style(weight: Int, size: Double, spacing: Double = 0.0, line: Double = 1.24) = TextStyle(
+        fontFamily = family,
+        fontWeight = FontWeight(weight),
+        fontSize = size.sp,
+        letterSpacing = if (spaced) spacing.em else 0.em,
+        lineHeight = line.em,
+    )
+    return Typography(
+        displayLarge = style(800, 50.0, -.022, 1.02),
+        displayMedium = style(800, 42.0, -.02, 1.04),
+        displaySmall = style(800, 36.0, -.018, 1.08),
+        headlineLarge = style(800, 34.0, -.016, 1.1),
+        headlineMedium = style(700, 27.0, -.012, 1.14),
+        headlineSmall = style(700, 24.0, -.01, 1.16),
+        titleLarge = style(700, 23.0, -.008, 1.18),
+        titleMedium = style(600, 17.0),
+        titleSmall = style(600, 15.0),
+        bodyLarge = style(400, 17.0),
+        bodyMedium = style(400, 14.5),
+        bodySmall = style(400, 13.0),
+        labelLarge = style(600, 15.0),
+        labelMedium = style(600, 13.0),
+        labelSmall = style(600, 12.0),
+    )
+}
+
+/**
+ * This style with room for [text]'s own script: big Latin titles are set tight,
+ * and at that spacing two lines of Bengali or Hindi run into each other.
+ */
+fun TextStyle.roomFor(text: String): TextStyle =
+    if (text.any { it.code in 0x0590..0x1FFF || it.code >= 0x2E80 }) copy(lineHeight = 1.46.em) else this
+
+/**
+ * The page: the song's colour at the top, sinking to near black, or only a
+ * little way when [full]. Drawn, never recomposed, while it changes.
+ */
+@Composable
+fun Modifier.velvetPage(tint: Tint = LocalTint.current, full: Boolean = false): Modifier {
+    val mid = animateColorAsState(tint.mid, tween(700), label = "page top")
+    val deep = animateColorAsState(tint.deep, tween(700), label = "page")
+    return drawBehind {
+        if (full) {
+            drawRect(Brush.verticalGradient(.45f to mid.value, 1f to lerp(mid.value, deep.value, .62f)))
+            return@drawBehind
+        }
+        drawRect(deep.value)
+        drawRect(Brush.verticalGradient(listOf(mid.value, Color.Transparent), endY = size.height * .62f))
+    }
+}
+
+/** Fades the picture out from [from] of its height to its foot, into whatever is behind it. */
+fun Modifier.melt(from: Float = .45f): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            Brush.verticalGradient(
+                from to Color.Black,
+                from + (1f - from) * .5f to Color.Black.copy(alpha = .55f),
+                1f to Color.Transparent,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+
+/** A cover, with the app's own soft corners. */
+@Composable
+fun Cover(url: String?, px: Int, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(20.dp)) {
+    AsyncImage(
+        model = url.artworkAt(px),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.clip(shape).background(LocalTint.current.lift.copy(alpha = .55f)),
+    )
+}
+
+/** Gives under the finger. Everything pressable here does. */
+fun Modifier.press(source: MutableInteractionSource, to: Float = .93f): Modifier = composed {
+    val down by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        if (down) to else 1f,
+        spring(if (down) 1f else .45f, if (down) Spring.StiffnessHigh else Spring.StiffnessMediumLow),
+        label = "press",
+    )
+    graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+@Composable
+fun Modifier.tap(label: String? = null, enabled: Boolean = true, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    return press(source).clickable(source, null, enabled, label, Role.Button, onClick)
+}
+
+/** An icon on a filled, soft-cornered block: the shape of every control in the app. */
+@Composable
+fun BlockButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.size(56.dp),
+    fill: Color = Color.White.copy(alpha = .12f),
+    ink: Color = Color.White,
+    iconSize: Dp = 28.dp,
+    shape: Shape = RoundedCornerShape(22.dp),
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier
+            .tap(enabled = enabled, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else .35f }
+            .clip(shape)
+            .background(fill),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, Modifier.size(iconSize), tint = ink) }
+}
