@@ -1,5 +1,9 @@
 package com.music.bitchord.auth
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import com.music.bitchord.data.web.PAGE_LIVES
+import com.music.bitchord.data.web.SafeWebViewClient
 import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
@@ -8,7 +12,6 @@ import android.webkit.JsResult
 import android.webkit.WebChromeClient
 import android.webkit.WebStorage
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -173,8 +176,11 @@ fun DiscordLoginScreen(
     modifier: Modifier = Modifier,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // Goes up when the page has died, which opens it anew.
+    var life by remember { mutableIntStateOf(1) }
     var canGoBack by remember { mutableStateOf(false) }
 
+    key(life) {
     AndroidView(
         modifier = modifier.fillMaxSize(),
         factory = { context ->
@@ -215,7 +221,7 @@ fun DiscordLoginScreen(
                     evaluateJavascript(TOKEN_SNIPPET, null)
                 }
 
-                webViewClient = object : WebViewClient() {
+                webViewClient = object : SafeWebViewClient({ if (life < PAGE_LIVES) life++ }) {
                     @Deprecated("Deprecated in Java")
                     override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
                         if (!isAllowedDiscordWebUrl(url)) return true
@@ -285,7 +291,9 @@ fun DiscordLoginScreen(
                 loadUrl("https://discord.com/login")
             }
         },
+        onRelease = { it.destroy() },
     )
+    }
 
     BackHandler(enabled = canGoBack) {
         webView?.goBack()

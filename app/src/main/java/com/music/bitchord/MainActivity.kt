@@ -1,5 +1,16 @@
 package com.music.bitchord
 
+import com.music.velvet.widgets.News
+import com.music.velvet.widgets.Widgets
+import com.music.velvet.widgets.Doorman
+import com.music.velvet.widgets.Doorway
+import androidx.compose.material.icons.rounded.StickyNote2
+import com.music.velvet.PlayingBlocks
+import com.music.velvet.Asides
+import com.music.velvet.ui.swipesTabs
+import com.music.velvet.ui.LocalPage
+import com.music.velvet.pageMove
+import com.music.velvet.besideTab
 import com.music.bitchord.ui.player.panelColor
 import com.music.velvet.FirstQuestions
 import com.music.velvet.OwnHost
@@ -446,6 +457,7 @@ class MainActivity : AppCompatActivity() {
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
         PlayerDeepLink.consume(intent)
+        Doorway.consume(intent)
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
@@ -546,8 +558,15 @@ class MainActivity : AppCompatActivity() {
         // one that just arrived and not the one the task was started with.
         setIntent(intent)
         PlayerDeepLink.consume(intent)
+        Doorway.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // What was played, liked or put in a playlist just now is what these show.
+        Widgets.refresh(this, News.SLOW)
     }
 }
 
@@ -2924,6 +2943,8 @@ private fun BitChordApp(
                 dismissPlayer()
                 navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
             },
+            onClose = dismissPlayer,
+            onMoment = { Asides.keep(displayedSong, overPlayer = true) },
             onClearQueue = {
                 // Keep what's playing and context/autoplay; drop user-queued tracks.
                 controller?.let { c ->
@@ -3000,51 +3021,24 @@ private fun BitChordApp(
         Isolated {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
+                    val depths = remember { HashMap<String, Int>() }
                     AnimatedContent(
                         // Whatever is on top of the back stack — see [AppNavigator].
                         targetState = when {
                             visibleEntry != null -> AppDestination.Route(visibleEntry)
                             detail != null -> AppDestination.Release(detail.browseId)
                             else -> AppDestination.Tab(selectedTab)
-                        },
+                        }.also { depths[it.key] = navigator.entries.size + detailStack.size },
                         // A route's entry is copied when the release pages under it
                         // change, which is not a different page.
                         contentKey = { it.key },
-                        // Tabs swap outright; everything else crossfades.
-                        //
-                        // A tab is not a place you travel to — the bar is the whole
-                        // navigation and it carries its own movement — so a fade
-                        // between two of them only ever reads as a stutter. And it
-                        // cannot read as anything else: neither page paints a
-                        // background, so a crossfade dissolves both through to the
-                        // window and the switch dips through a dimmer frame in the
-                        // middle. Pushing a page or raising Settings is a real
-                        // change of context and keeps the fade.
-                        //
-                        // "Show all" swapping with the Library tab underneath it is
-                        // the same case as a tab swap, not a pushed page: it's still
-                        // that tab, just laid out as a grid instead of a row, sharing
-                        // its background rather than painting its own — so this one
-                        // pair gets the tab's no-fade swap too, in both directions, or
-                        // the dip through a dim frame shows up on every hold of a
-                        // card there. A card opened *from* the grid is a real page
-                        // and keeps the fade, same as one opened from the row.
-                        transitionSpec = {
-                            val initial = initialState
-                            val target = targetState
-                            val tabSwap = initial is AppDestination.Tab && target is AppDestination.Tab
-                            val libraryTab = AppDestination.Tab(TAB_LIBRARY)
-                            fun AppDestination.isShowAll() =
-                                (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
-                            val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
-                                (target.isShowAll() && initial == libraryTab)
-                            if (tabSwap || libraryShowAllSwap) {
-                                EnterTransition.None togetherWith ExitTransition.None
-                            } else {
-                                fadeIn(tween(180)) togetherWith fadeOut(tween(180))
-                            }
-                        },
+                        transitionSpec = { pageMove(initialState, targetState, depths) },
                         modifier = Modifier
+                            .swipesTabs(
+                                enabled = visibleEntry == null && detail == null && selectedMoodGenre == null,
+                                can = { way -> besideTab(selectedTab, way) != null },
+                                go = { way -> besideTab(selectedTab, way)?.let { selectedTab = it } },
+                            )
                             .hazeSource(hazeState)
                             .then(
                                 if (glassActive) {
@@ -3280,6 +3274,7 @@ private fun BitChordApp(
                                             }
                                         },
                                         playAll = { songs, title -> playFrom(songs, 0, QueueSource(title, PlaybackSourceType.QUEUE)) },
+                                        play = { playRadio(it, QueueSource(it.title, PlaybackSourceType.QUEUE)) },
                                         pause = { controller?.pause() },
                                         takeOut = viewModel::takeOut,
                                     ),
@@ -3911,6 +3906,7 @@ private fun BitChordApp(
                                     links = libraryLinks() + listOf(
                                         LibraryLink(ShelfItem(replayLabel, "", null, null, REPLAY_PLACE), Icons.Rounded.Leaderboard),
                                         LibraryLink(ShelfItem(historyLabel, "", null, null, HISTORY_PLACE), Icons.Rounded.History),
+                                        LibraryLink(ShelfItem(stringResource(R.string.moments_place), "", null, null, MOMENTS_PLACE), Icons.Rounded.StickyNote2),
                                     ),
                                     onLinkClick = { place ->
                                         when (place.browseId) {
@@ -3918,6 +3914,7 @@ private fun BitChordApp(
                                                 replayLandingPage = ReplayStoryPage.INTRO
                                                 navigator.push(AppRoute.Replay)
                                             }
+                                            MOMENTS_PLACE -> navigator.push(AppRoute.Moments)
                                             HISTORY_PLACE -> {
                                                 navigator.push(AppRoute.History)
                                                 viewModel.loadHistory()
@@ -3933,15 +3930,15 @@ private fun BitChordApp(
                         // A pushed page keeps its saved state — a scroll position,
                         // a search typed into Settings — for as long as it is on
                         // the stack, so coming back to it finds it as it was left.
-                        // Tabs keep theirs hoisted above, as they always have.
                         //
                         // The playing bars hold still with the player up, the app in
                         // the background, or this page on its way out: each frame of
                         // them redraws the page under the glass, for nobody.
                         val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
-                        CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
+                        CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion, LocalPage provides this) {
                             if (destination is AppDestination.Tab) {
-                                pageContent()
+                                // Where its rows had been scrolled to, and that they had arrived.
+                                pageStates.SaveableStateProvider(key, pageContent)
                             } else {
                                 pageKeysSeen += key
                                 pageStates.SaveableStateProvider(key, pageContent)
@@ -4026,7 +4023,7 @@ private fun BitChordApp(
                             AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                             AppRoute.Replay -> stringResource(R.string.replay)
                             // These carry their own names, large.
-                            AppRoute.Style, AppRoute.Taste, AppRoute.Match, AppRoute.Hear, AppRoute.Focus, AppRoute.AutoSave,
+                            AppRoute.Style, AppRoute.Taste, AppRoute.Match, AppRoute.Hear, AppRoute.Focus, AppRoute.AutoSave, AppRoute.Moments, AppRoute.Widgets,
                             is AppRoute.Ringtone, is AppRoute.Tidy -> ""
                             null -> when {
                                 detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
@@ -4595,6 +4592,15 @@ private fun BitChordApp(
             }
             SongActionsMenu(
                 song = song,
+                ownRow = if (!fromPlayer || fromQueue) null else {
+                    {
+                        PlayingBlocks(
+                            onMoment = { songActions = null; Asides.keep(song, overPlayer = true) },
+                            onSound = { songActions = null; Asides.sound(overPlayer = true) },
+                            onParty = { songActions = null; dismissPlayer(); navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether) },
+                        )
+                    }
+                },
                 fromQueue = fromQueue,
                 signedIn = signedIn,
                 likeStatus = likeStatusOf(song),
@@ -4980,6 +4986,7 @@ private fun BitChordApp(
                         }
                     }
                     songMenu(songActions?.takeIf { menuFromPlayer })
+                    Asides.Here(player = true)
                 }
             }
         }
@@ -5043,6 +5050,8 @@ private fun BitChordApp(
         Isolated {
             // Drawn over everything, dock included. A player that is up draws its own, above.
             songMenu(songActions?.takeUnless { menuFromPlayer && playerRaised })
+            Asides.Here(player = false)
+            Doorman(player.song, showNowPlaying, navigator::push)
             // A player menu goes with the player: left up, it would carry on here,
             // over the page.
             LaunchedEffect(playerRaised) {
@@ -6475,6 +6484,7 @@ private fun DressFrom(song: Song?) {
 /** What the Library's own two places are told apart by; the rest open by browse id. */
 private const val REPLAY_PLACE = "velvet:replay"
 private const val HISTORY_PLACE = "velvet:history"
+private const val MOMENTS_PLACE = "velvet:moments"
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1

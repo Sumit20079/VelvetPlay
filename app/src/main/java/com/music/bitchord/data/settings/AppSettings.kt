@@ -1114,7 +1114,10 @@ object AppSettings {
     private fun readOwn() {
         com.music.velvet.ui.Style.open(::note, ::note)
         com.music.velvet.Taste.open(note("velvet_taste")) { note("velvet_taste", it) }
+        com.music.velvet.Moments.open(note("velvet_moments")) { note("velvet_moments", it) }
+        com.music.velvet.Sound.open(note("velvet_sound")) { note("velvet_sound", it) }
         com.music.velvet.AutoSave.open()
+        com.music.velvet.NewSongs.open()
     }
 
     /**

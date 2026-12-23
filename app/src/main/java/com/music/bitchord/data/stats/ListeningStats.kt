@@ -451,6 +451,25 @@ object ListeningStats {
         }
     }
 
+    /** The seven days up to [today], the oldest first in milliseconds, and who was played most in them. */
+    class Week(val days: List<Long>, val artist: String?)
+
+    suspend fun week(today: LocalDate = LocalDate.now()): Week = withContext(Dispatchers.IO) {
+        val dates = (6 downTo 0).map { today.minusDays(it.toLong()) }
+        if (!ready) return@withContext Week(dates.map { 0L }, null)
+        flushAndAwait()
+        val merged = MergedBucket()
+        dates.map { YearMonth.from(it) }.distinct().forEach { month -> bucketsOf(month).forEach(merged::add) }
+        val keys = dates.map { it.toString() }
+        val artists = HashMap<String, Long>()
+        for (track in merged.tracks.values) {
+            val ms = keys.sumOf { track.days[it]?.ms ?: 0L }
+            val name = primaryArtist(track.artist)
+            if (ms > 0 && name != null && !track.countsAsPodcast()) artists.merge(name, ms, Long::plus)
+        }
+        Week(keys.map { merged.days[it] ?: 0L }, artists.maxByOrNull { it.value }?.key)
+    }
+
     /** This device's copy of [month], then every other device's. See [summary]. */
     private fun bucketsOf(month: YearMonth): List<StoredBucket> =
         listOfNotNull(read(month.toString())) + PeerListening.buckets(month.toString())

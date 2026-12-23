@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** What the player looks like. Each does the same things. */
-enum class Look { VELVET, VINYL, CASSETTE, LYRICS, MINIMAL, CLASSIC }
+enum class Look { VELVET, VINYL, CASSETTE, LYRICS, MINIMAL, CLASSIC, QUIET, PRINT }
 
 /** What the app is lettered in. Bengali, Hindi and the rest fall back to the phone's own where a face has none. */
 enum class Lettering { VELVET, ROUND, SHARP, BOOK, HAND, PHONE }

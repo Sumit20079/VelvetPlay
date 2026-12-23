@@ -169,7 +169,8 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.hapticsFor
 import com.music.bitchord.ui.player.discardBlockedAutoMixAmbient
 import com.music.bitchord.ui.player.prefetchAutoMixArtwork
-import com.music.bitchord.widget.MediaWidget
+import com.music.velvet.widgets.News
+import com.music.velvet.widgets.Widgets
 import com.music.bitchord.widget.MediaWidgetSnapshot
 import com.music.bitchord.wear.WearBridge
 import kotlinx.coroutines.CompletableDeferred
@@ -1407,6 +1408,8 @@ class PlaybackService : MediaLibraryService() {
                 return
             }
 
+            com.music.velvet.Sound.begins(mediaItem?.mediaId)
+
             // From a page of a long playlist fetched as it went, which nothing had looked through.
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && mediaItem != null && exoPlayer.hasNextMediaItem() &&
                 !ListenTogether.state.value.inParty && !com.music.velvet.Taste.allows(mediaItem.toSong())
@@ -2284,7 +2287,7 @@ class PlaybackService : MediaLibraryService() {
             publishWidgetState()
         } else {
             MediaWidgetSnapshot.save(this, MediaWidgetSnapshot.EMPTY)
-            MediaWidget.refresh(this)
+            Widgets.refresh(this, News.PLAYING)
         }
         // History pings fire once a track is actually audible — both when
         // playback starts and when the queue moves on while already playing.
@@ -2347,6 +2350,17 @@ class PlaybackService : MediaLibraryService() {
                 }
         }
         loadAutoplayForCurrentTrack()
+        // The playing song can be swapped for another upload of itself — a video
+        // for its audio — while its AutoPlay is still being fetched. The answer
+        // is then for a song that is no longer there and is dropped, and as the
+        // swap is not a track change nothing asked again: Next stayed grey for
+        // the rest of the song. This asks again whatever the reason was.
+        scope.launch {
+            while (isActive) {
+                delay(5_000)
+                if (player?.playWhenReady == true) refreshAutoplayIfQueueEmpty()
+            }
+        }
 
         // Only the analytics listener reports the format the audio renderer was
         // configured with. Treated as a trigger rather than a source: the
@@ -4394,6 +4408,10 @@ class PlaybackService : MediaLibraryService() {
                         about = current.videoId,
                     )
                     emptyList()
+                }.ifEmpty {
+                    // Asked twice already, with nothing left behind this song.
+                    if (emptyRefreshesRemaining > 0 || activeParty.inParty || activePlayer.hasNextMediaItem()) emptyList()
+                    else ownSongsToPlayOn(queueSongs, remaining)
                 }
                 val latestPlayer = player ?: return@launch
                 val latestParty = ListenTogether.state.value
@@ -7565,7 +7583,7 @@ class PlaybackService : MediaLibraryService() {
             shuffleEnabled = QueueShuffle.enabled.value,
         )
         MediaWidgetSnapshot.save(this, snapshot)
-        MediaWidget.refresh(this)
+        Widgets.refresh(this, News.PLAYING)
         // The watch app follows the widget — same moments, same snapshot.
         WearBridge.publish(this, snapshot, reported, playing)
     }
@@ -8286,7 +8304,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySettings(player: ExoPlayer) {
         player.skipSilenceEnabled = AppSettings.skipSilence.value
-        player.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+        player.playbackParameters = com.music.velvet.Sound.how.value.let { PlaybackParameters(it.speed, it.factor) }
         // Restore persisted shuffle and repeat states on startup. Assign both
         // values: Android can destroy and recreate the service while retaining
         // this process, so QueueShuffle's process-wide object may still hold
@@ -8707,6 +8725,13 @@ class PlaybackService : MediaLibraryService() {
                 if (AppSettings.bitPerfectMode.value != BitPerfectMode.OFF) {
                     requestOutputReconfiguration(rebuild = true)
                 }
+            }
+        }
+        scope.launch {
+            // The speed goes the way it always has, below. Whoever sets that leaves the pitch as it finds it.
+            com.music.velvet.Sound.how.collect { how ->
+                AppSettings.playbackSpeed.value = how.speed
+                eachPlayer { it.playbackParameters = PlaybackParameters(it.playbackParameters.speed.takeIf { _ -> crossfade?.isTransitioning() == true } ?: how.speed, how.factor) }
             }
         }
         scope.launch {
@@ -9547,6 +9572,7 @@ class PlaybackService : MediaLibraryService() {
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
         val lines = serviceLyrics?.takeIf { serviceLyricsFor == currentSong.videoId }
         val pos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
+        Widgets.follow(this, lines, pos)
         // Not while a car is connected. Each line is a fresh now-playing update, every
         // couple of seconds, and Android Auto redraws Now Playing and its queue on each
         // one: a driver scrolling the queue was thrown back to the top. Lyrics streaming

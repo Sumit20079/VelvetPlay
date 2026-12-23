@@ -182,6 +182,8 @@ fun SongActionsMenu(
      */
     audioVersionMissing: Boolean = false,
     onShare: (() -> Unit)? = null,
+    /** The player's own: a note kept with the song, how it sounds, and company. Null leaves them out. */
+    ownRow: (@Composable () -> Unit)? = null,
     /**
      * Copies what the app logged while starting this track. Null everywhere
      * except the player, where "this track" means something.
@@ -242,6 +244,7 @@ fun SongActionsMenu(
             ) { if (never) onForgive() else asking = !asking }
             shareAction?.let { MenuBlock(SfIcons.Share, stringResource(R.string.share), onClick = it) }
         }
+        ownRow?.invoke()
         // Answered here, where it was asked: one tap would do too much, and a question box over a menu is a third layer.
         if (asking && !never) {
             Text(stringResource(R.string.never_again_what), Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 2.dp), Color.White.copy(alpha = .7f), style = MaterialTheme.typography.bodyMedium)

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.velvet.ui.Sideways
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -48,6 +49,7 @@ fun ShelfRow(
     content: LazyListScope.() -> Unit,
 ) {
     LocalShelfRowChrome.current.Wrap(state) {
+        Sideways {
         LazyRow(
             modifier = modifier,
             state = state,
@@ -56,5 +58,6 @@ fun ShelfRow(
             flingBehavior = flingBehavior,
             content = content,
         )
+        }
     }
 }

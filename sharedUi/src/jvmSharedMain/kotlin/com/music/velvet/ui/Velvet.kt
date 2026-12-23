@@ -1,5 +1,6 @@
 package com.music.velvet.ui
 
+import coil3.PlatformContext
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -142,6 +143,12 @@ fun rememberTint(url: String?): Tint {
         tint = url?.let { artworkPalette(context, it) }?.let { tintOf(it.colors) } ?: around
     }
     return tint
+}
+
+/** The same, for what is drawn outside of the app's own screens. */
+suspend fun readTint(context: PlatformContext, url: String?): Tint {
+    Style.hue?.let { return tintOf(listOf(Color.hsl(it.toFloat(), .62f, .5f))) }
+    return url?.let { cachedArtworkPalette(it) ?: artworkPalette(context, it) }?.let { tintOf(it.colors) } ?: HouseTint
 }
 
 /** Material's colours in this tint, so every page of the app wears it, not only the ones drawn here. */

@@ -1,7 +1,6 @@
 package com.music.velvet.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,7 +53,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.player.PlayerBackHandler
 import com.music.bitchord.ui.utils.containSheetGestures
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -74,24 +72,22 @@ fun <T : Any> MenuDrawer(
     val shown = last ?: return
     val open = item != null
     // 1 is out of sight below, 0 is up. In the drawer's own heights.
-    val down = remember { Animatable(1f) }
+    val down = remember { Glide(1f) }
     var height by remember { mutableFloatStateOf(1f) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(open) {
-        if (open) down.animateTo(0f, spring(.86f, 420f)) else { down.animateTo(1f, tween(190)); last = null }
-    }
+    LaunchedEffect(open) { down.run(scope) { if (open) to(0f, Calm) else { to(1f, tween(240, easing = FastOutSlowInEasing)); last = null } } }
     PlayerBackHandler(enabled = open, onBack = onDismiss)
 
     val tint = LocalTint.current
     Box(Modifier.fillMaxSize().containSheetGestures()) {
         Spacer(
-            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - down.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = .56f))
+            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - down.at.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = .56f))
                 .clickable(remember { MutableInteractionSource() }, null, open, onClick = onDismiss),
         )
         BoxWithConstraints(Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
             Column(
                 Modifier
-                    .offset { IntOffset(0, (down.value * height).roundToInt()) }
+                    .offset { IntOffset(0, (down.at * height).roundToInt()) }
                     .fillMaxWidth()
                     .heightIn(max = maxHeight * .86f)
                     .onSizeChanged { height = it.height.toFloat() }
@@ -99,9 +95,9 @@ fun <T : Any> MenuDrawer(
                     .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
                     .background(lerp(tint.mid, tint.deep, .3f))
                     .draggable(
-                        rememberDraggableState { dy -> scope.launch { down.snapTo((down.value + dy / height).coerceAtLeast(0f)) } },
+                        rememberDraggableState { dy -> if (open) down.drag((down.at + dy / height).coerceAtLeast(0f)) },
                         Orientation.Vertical,
-                        onDragStopped = { velocity -> if (velocity > 900f || down.value > .3f) onDismiss() else down.animateTo(0f, spring(.86f, 420f)) },
+                        onDragStopped = { velocity -> if (velocity > 900f || down.at > .3f) onDismiss() else down.run(scope) { to(0f, Calm) } },
                     )
                     .navigationBarsPadding(),
             ) {

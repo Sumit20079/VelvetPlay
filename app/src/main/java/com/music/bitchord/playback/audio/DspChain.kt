@@ -5,6 +5,7 @@ import com.music.bitchord.BuildConfig
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.KaraokeProcessor
 import com.music.bitchord.playback.LoudnessProcessor
+import com.music.bitchord.playback.RoomProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
 
@@ -39,6 +40,8 @@ class DspChain(
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     /** First: the vocal mask was computed from the track as decoded, before any shaping. */
     val karaoke: KaraokeProcessor = KaraokeProcessor(),
+    /** "Slowed + reverb". After the listener's own shaping, so the echo is of what they hear. */
+    val room: RoomProcessor = RoomProcessor(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -50,6 +53,7 @@ class DspChain(
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
+        room.configure(sampleRate, channelCount)
         loudness.configure(sampleRate, channelCount)
     }
 
@@ -85,6 +89,7 @@ class DspChain(
         karaoke.process(block)
         spatial.process(block)
         equalizer.process(block)
+        room.process(block)
         transition.process(block)
         // The equaliser leaves its overs in place for the stages after it to
         // see; the loudness stage's limiter is what catches whatever survives.
@@ -94,7 +99,7 @@ class DspChain(
             equalizerShaping = equalizer.isShaping,
             spatialEnabled = spatial.enabled,
             transitionFiltering = transition.isFiltering,
-            echoEngaged = transition.isEchoing,
+            echoEngaged = transition.isEchoing || room.isOn,
         )
 
         loudness.process(block)
@@ -106,6 +111,7 @@ class DspChain(
         spatial.flush()
         equalizer.flush()
         transition.flush()
+        room.flush()
         loudness.flush()
     }
 
@@ -115,6 +121,7 @@ class DspChain(
         spatial.reset()
         equalizer.reset()
         transition.reset()
+        room.reset()
         loudness.reset()
     }
 

@@ -37,6 +37,8 @@ sealed interface AppRoute {
     data object Hear : AppRoute
     data object Focus : AppRoute
     data object AutoSave : AppRoute
+    data object Moments : AppRoute
+    data object Widgets : AppRoute
     data class Ringtone(val song: Song) : AppRoute
     data class Tidy(val browseId: String, val title: String) : AppRoute
 

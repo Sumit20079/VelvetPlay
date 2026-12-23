@@ -158,6 +158,8 @@ fun NowPlayingScreen(
      * the sheet is the caller's business.
      */
     onListenTogether: () -> Unit,
+    onClose: () -> Unit = {},
+    onMoment: () -> Unit = {},
     lyrics: List<LyricLine>?,
     lyricsSource: LyricsSource?,
     lyricsProviderStates: Map<LyricsSource, LyricsProviderState>,
@@ -272,6 +274,9 @@ fun NowPlayingScreen(
         onOpenArtist = onOpenArtist,
         onParty = { if (party.inParty) drawer = Drawer.PARTY else onListenTogether() },
         onOutput = openOutput,
+        onClose = onClose,
+        onMoment = onMoment,
+        onSource = onOpenPlaybackSource,
         lyricsPane = { pane ->
             Words(song, isPlaying, position, lyrics, lyricsSource, lyricsUnavailable, onSeek, { drawer = Drawer.LYRICS }, { card = it }, pane)
         },

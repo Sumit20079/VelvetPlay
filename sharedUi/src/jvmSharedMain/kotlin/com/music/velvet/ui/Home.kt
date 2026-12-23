@@ -1,5 +1,6 @@
 package com.music.velvet.ui
 
+import com.music.bitchord.data.model.artworkAt
 import com.music.velvet.Smart
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
@@ -139,7 +139,7 @@ fun Home(
 ) {
     val chipFeed = selectedChip != null
     val shelves = (state as? UiState.Success)?.data.orEmpty()
-    PullToRefresh(refreshing, onRefresh, pullState) {
+    Arrives(ready = state is UiState.Success) { PullToRefresh(refreshing, onRefresh, pullState) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -158,16 +158,18 @@ fun Home(
                 }
             }
             item(key = "ways") {
-                Row(
-                    Modifier.padding(top = 18.dp).horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER),
-                    Arrangement.spacedBy(8.dp),
-                    Alignment.CenterVertically,
-                ) {
-                    if (!chipFeed) Pill(radioLabel, icon = Icons.Rounded.Radio, onClick = onRadio)
-                    replayYear?.takeUnless { chipFeed }?.let { ReplayYearButton(it, 30.dp) }
-                    if (onChipSelect != null) chips.forEach { chip ->
-                        val on = chip == selectedChip
-                        Pill(chip.title, on = on) { onChipSelect(chip.takeUnless { on }) }
+                Sideways {
+                    Row(
+                        Modifier.padding(top = 18.dp).horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER),
+                        Arrangement.spacedBy(8.dp),
+                        Alignment.CenterVertically,
+                    ) {
+                        if (!chipFeed) Pill(radioLabel, icon = Icons.Rounded.Radio, onClick = onRadio)
+                        replayYear?.takeUnless { chipFeed }?.let { ReplayYearButton(it, 30.dp) }
+                        if (onChipSelect != null) chips.forEach { chip ->
+                            val on = chip == selectedChip
+                            Pill(chip.title, on = on) { onChipSelect(chip.takeUnless { on }) }
+                        }
                     }
                 }
             }
@@ -187,7 +189,7 @@ fun Home(
                 }
             }
         }
-    }
+    } }
     if (state is UiState.Success) {
         val loadMore by rememberUpdatedState(onLoadMore)
         // Asked again whenever a page lands, as one that adds a single row can leave the end still in view.
@@ -216,15 +218,15 @@ private fun LazyListScope.rows(
     val natural = byKey.map { (key, shelf) -> HomeSectionPref(key, shelf.title) }.toMutableList()
     if (onMoodClick != null) natural.add(minOf(2, natural.size), moods)
     var cards = 0
-    layout.arrange(natural).forEach { section ->
+    layout.arrange(natural).forEachIndexed { order, section ->
         if (section.key == HomeLayout.FIND_YOUR_MOOD) {
-            if (onMoodClick != null) item(key = section.key) { Moods(onMoodClick, onMoodsShowAll) }
-            return@forEach
+            if (onMoodClick != null) item(key = section.key) { Box(Modifier.arrives(order)) { Moods(onMoodClick, onMoodsShowAll) } }
+            return@forEachIndexed
         }
-        val shelf = byKey[section.key] ?: return@forEach
+        val shelf = byKey[section.key] ?: return@forEachIndexed
         // Every other row of covers is posters, so two of them never look like one.
         val posters = shelf.layout == ShelfLayout.CARDS && cards++ % 2 == 1
-        item(key = section.key) {
+        item(key = section.key) { Box(Modifier.arrives(order)) {
             val current = shelf.items.playingItemMatcher(currentSong)
             val open: (ShelfItem) -> Unit = { onItemClick(it, shelf.title) }
             val playing: (ShelfItem) -> Boolean = { isPlaying && current(it) }
@@ -238,13 +240,14 @@ private fun LazyListScope.rows(
                 posters -> Posters(shelf, open, onItemLongPress, playing, more)
                 else -> Cards(shelf, open, onItemLongPress, current, playing, width = 172.dp, ratio = 1f, more)
             }
-        }
+        } }
     }
 }
 
 // ---- The top of the page ----
 
 private class HeroCard(
+    val opens: String?,
     val eyebrow: String,
     val title: String,
     val subtitle: String,
@@ -267,13 +270,13 @@ private fun heroCards(
     if (!picks.isNullOrEmpty()) {
         return picks.map { pick ->
             val text = cardText(pick, listenerName)
-            HeroCard(text.eyebrow, text.title, text.subtitle, pick.images, { onPick(pick, text.title) }, { onPickLongPress(pick) })
+            HeroCard(null, text.eyebrow, text.title, text.subtitle, pick.images, { onPick(pick, text.title) }, { onPickLongPress(pick) })
         }
     }
     val first = shelves.firstOrNull { it.items.isNotEmpty() } ?: return emptyList()
     val name = localizeShelfTitle(first.title)
     return first.items.take(5).map { item ->
-        HeroCard(name, item.title, item.subtitle, listOfNotNull(item.thumbnailUrl), { onItem(item, first.title) }, { onItemLongPress(item) })
+        HeroCard(item.browseId, name, item.title, item.subtitle, listOfNotNull(item.thumbnailUrl), { onItem(item, first.title) }, { onItemLongPress(item) })
     }
 }
 
@@ -286,7 +289,7 @@ private fun Hero(cards: List<HeroCard>, waiting: Boolean) {
             return@BoxWithConstraints
         }
         val pager = rememberPagerState { cards.size }
-        HorizontalPager(pager, Modifier.height(height), key = { it }) { page -> HeroPage(cards[page]) }
+        Sideways { HorizontalPager(pager, Modifier.height(height), key = { it }) { page -> HeroPage(cards[page]) } }
         if (cards.size > 1) {
             Row(
                 Modifier.align(Alignment.BottomStart).padding(horizontal = PAGE_GUTTER).height(4.dp),
@@ -307,8 +310,9 @@ private fun Hero(cards: List<HeroCard>, waiting: Boolean) {
 @Composable
 private fun HeroPage(card: HeroCard) {
     val tint = LocalTint.current
-    Box(Modifier.fillMaxSize().longPressMenuClickable(card.onClick, card.onLongPress)) {
-        val art = card.images.firstOrNull()
+    val art = card.images.firstOrNull()
+    val spot = remember { Spot() }
+    Box(Modifier.fillMaxSize().spot(spot).opens(card.opens, spot, 0.dp, art.artworkAt(1080)).longPressMenuClickable(card.onClick, card.onLongPress)) {
         if (art == null) {
             Glow(card.title, Modifier.fillMaxSize().melt(.4f))
         } else {
@@ -458,7 +462,7 @@ private fun NewToYou(shelf: HomeShelf, onClick: (ShelfItem) -> Unit, onLongPress
             }
         }
         if (shelf.items.size > 1) {
-            LazyRow(
+            SideRow(
                 Modifier.padding(top = 14.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -487,25 +491,27 @@ private fun Mosaic(
             val width = (maxWidth - PAGE_GUTTER * 2).coerceAtMost(520.dp)
             val small = (width - gap * 2) / 3
             val pages = remember(shelf.items) { shelf.items.chunked(6) }
-            HorizontalPager(
-                rememberPagerState { pages.size },
-                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                pageSize = PageSize.Fixed(width),
-                pageSpacing = gap,
-                verticalAlignment = Alignment.Top,
-            ) { page ->
-                val items = pages[page]
-                @Composable
-                fun Tile(index: Int, size: Dp) {
-                    val item = items.getOrNull(index)
-                    if (item == null) Spacer(Modifier.size(size)) else MosaicTile(item, size, onClick, onLongPress, current(item), playing(item))
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        Tile(0, small * 2 + gap)
-                        Column(verticalArrangement = Arrangement.spacedBy(gap)) { Tile(1, small); Tile(2, small) }
+            Sideways {
+                HorizontalPager(
+                    rememberPagerState { pages.size },
+                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    pageSize = PageSize.Fixed(width),
+                    pageSpacing = gap,
+                    verticalAlignment = Alignment.Top,
+                ) { page ->
+                    val items = pages[page]
+                    @Composable
+                    fun Tile(index: Int, size: Dp) {
+                        val item = items.getOrNull(index)
+                        if (item == null) Spacer(Modifier.size(size)) else MosaicTile(item, size, onClick, onLongPress, current(item), playing(item))
                     }
-                    if (items.size > 3) Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (i in 3..5) Tile(i, small) }
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            Tile(0, small * 2 + gap)
+                            Column(verticalArrangement = Arrangement.spacedBy(gap)) { Tile(1, small); Tile(2, small) }
+                        }
+                        if (items.size > 3) Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (i in 3..5) Tile(i, small) }
+                    }
                 }
             }
         }
@@ -516,8 +522,10 @@ private fun Mosaic(
 private fun MosaicTile(item: ShelfItem, size: Dp, onClick: (ShelfItem) -> Unit, onLongPress: (ShelfItem) -> Unit, current: Boolean, playing: Boolean) {
     val large = size > 160.dp
     val shape = RoundedCornerShape(if (large) 30.dp else 22.dp)
+    val spot = remember { Spot() }
     Box(
-        Modifier.size(size).longPressMenuClickable({ onClick(item) }, { onLongPress(item) }).clip(shape)
+        Modifier.size(size).spot(spot).opens(item.browseId, spot, if (large) 30.dp else 22.dp, item.thumbnailUrl.artworkAt(if (large) 720 else 320))
+            .longPressMenuClickable({ onClick(item) }, { onLongPress(item) }).clip(shape)
             .then(if (current) Modifier.border(3.dp, LocalTint.current.accent, shape) else Modifier),
     ) {
         Cover(item.thumbnailUrl, if (large) 720 else 320, Modifier.fillMaxSize(), RectangleShape)
@@ -553,7 +561,7 @@ private fun Stacks(
         RowTitle(shelf.title)
         BoxWithConstraints {
             val width = ((maxWidth - PAGE_GUTTER * 2) * .9f).coerceAtMost(380.dp)
-            LazyRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SideRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shelf.items.chunked(3)) { column ->
                     Column(Modifier.width(width), Arrangement.spacedBy(8.dp)) {
                         column.forEach { item -> SongBlock(item, current(item), playing(item), { onClick(item) }, { onLongPress(item) }) }
@@ -598,7 +606,7 @@ internal fun Cards(
 ) {
     Column(Modifier.padding(top = ROW_GAP)) {
         RowTitle(shelf.title, onShowAll)
-        LazyRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SideRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shelf.items) { item -> CoverCard(item, Modifier.width(width), ratio, current(item), playing(item), { onClick(item) }) { onLongPress(item) } }
         }
     }
@@ -615,9 +623,10 @@ fun CoverCard(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
 ) {
-    Column(modifier.longPressMenuClickable(onClick, onLongPress)) {
+    val spot = remember { Spot() }
+    Column(modifier.opens(item.browseId, spot, 28.dp, item.thumbnailUrl.artworkAt(544)).longPressMenuClickable(onClick, onLongPress)) {
         Box(contentAlignment = Alignment.Center) {
-            Cover(item.thumbnailUrl, 544, Modifier.fillMaxWidth().aspectRatio(ratio), RoundedCornerShape(28.dp))
+            Cover(item.thumbnailUrl, 544, Modifier.spot(spot).fillMaxWidth().aspectRatio(ratio), RoundedCornerShape(28.dp))
             if (playing) SearchPlayingBars()
         }
         Text(
@@ -634,9 +643,10 @@ fun CoverCard(
 internal fun Posters(shelf: HomeShelf, onClick: (ShelfItem) -> Unit, onLongPress: (ShelfItem) -> Unit, playing: (ShelfItem) -> Boolean, onShowAll: (() -> Unit)? = null) {
     Column(Modifier.padding(top = ROW_GAP)) {
         RowTitle(shelf.title, onShowAll)
-        LazyRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SideRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(shelf.items) { item ->
-                Box(Modifier.size(214.dp, 272.dp).longPressMenuClickable({ onClick(item) }, { onLongPress(item) }).clip(RoundedCornerShape(34.dp))) {
+                val spot = remember { Spot() }
+                Box(Modifier.size(214.dp, 272.dp).spot(spot).opens(item.browseId, spot, 34.dp, item.thumbnailUrl.artworkAt(720)).longPressMenuClickable({ onClick(item) }, { onLongPress(item) }).clip(RoundedCornerShape(34.dp))) {
                     Cover(item.thumbnailUrl, 720, Modifier.fillMaxSize(), RectangleShape)
                     Shade()
                     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 16.dp)) {
@@ -656,19 +666,21 @@ internal fun Posters(shelf: HomeShelf, onClick: (ShelfItem) -> Unit, onLongPress
 private fun Moods(onClick: (TopPickMood, String) -> Unit, onShowAll: () -> Unit) {
     Column(Modifier.padding(top = ROW_GAP)) {
         RowTitle(stringResource(Res.string.find_your_mood), onShowAll)
-        Column(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER),
-            Arrangement.spacedBy(8.dp),
-        ) {
-            TopPickMood.entries.partition { it.ordinal % 2 == 0 }.toList().forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    line.forEach { mood ->
-                        val name = stringResource(mood.titleRes())
-                        Box(
-                            Modifier.tap { onClick(mood, name) }.clip(RoundedCornerShape(22.dp))
-                                .background(Color.hsl(mood.ordinal * 137.5f % 360f, .42f, .36f)).height(56.dp).padding(horizontal = 20.dp),
-                            Alignment.Center,
-                        ) { Text(name, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
+        Sideways {
+            Column(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER),
+                Arrangement.spacedBy(8.dp),
+            ) {
+                TopPickMood.entries.partition { it.ordinal % 2 == 0 }.toList().forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        line.forEach { mood ->
+                            val name = stringResource(mood.titleRes())
+                            Box(
+                                Modifier.tap { onClick(mood, name) }.clip(RoundedCornerShape(22.dp))
+                                    .background(Color.hsl(mood.ordinal * 137.5f % 360f, .42f, .36f)).height(56.dp).padding(horizontal = 20.dp),
+                                Alignment.Center,
+                            ) { Text(name, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
+                        }
                     }
                 }
             }

@@ -92,6 +92,16 @@ suspend fun youtubeSeedFor(song: Song): String? {
 }
 
 /**
+ * What plays on when YouTube has nothing to say, or can't be reached: the
+ * listener's own songs, the most played of them in no order. Without it the
+ * queue simply ended, and Next went grey with AutoPlay on.
+ */
+suspend fun ownSongsToPlayOn(existing: List<Song>, limit: Int = MAX_QUEUED_AUTOPLAY): List<Song> {
+    val own = com.music.bitchord.data.stats.ListeningStats.heard().sortedByDescending { it.plays }.take(80).map { it.song }
+    return QueueBuilder.extend(existing, own.filter(com.music.velvet.Taste::allows).shuffled(), limit).map { it.asQueueEntry(QueueTier.AUTOPLAY) }
+}
+
+/**
  * Loads, de-duplicates and resolves one AutoPlay batch. The playback service is
  * the only caller for the AutoPlay toggle; the player UI's explicit radio start
  * uses this same helper for its initial station batch.

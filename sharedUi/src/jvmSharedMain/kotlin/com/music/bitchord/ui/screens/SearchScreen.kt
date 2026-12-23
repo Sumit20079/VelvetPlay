@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.velvet.ui.Sideways
 import com.music.bitchord.ui.components.trackArtSize
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.rememberScrollState
@@ -258,11 +259,13 @@ fun SearchScreen(
             // The same selector as the sources above it and a folder's tabs, so
             // the app has one look for "pick one of these".
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 8.dp),
-                    Arrangement.spacedBy(8.dp),
-                ) {
-                    SearchFilter.entries.forEach { Pill(it.label, it == filter) { onFilterChange(it) } }
+                Sideways {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 8.dp),
+                        Arrangement.spacedBy(8.dp),
+                    ) {
+                        SearchFilter.entries.forEach { Pill(it.label, it == filter) { onFilterChange(it) } }
+                    }
                 }
             }
         }

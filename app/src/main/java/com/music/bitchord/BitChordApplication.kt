@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import kotlinx.coroutines.flow.drop
 import android.app.Application
 import androidx.annotation.OptIn
 import androidx.compose.ui.ComposeUiFlags
@@ -259,6 +260,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             Downloads.reclaimOrphanedPackages(this@BitChordApplication)
             Downloads.reclaimOrphanedArtwork(this@BitChordApplication)
             com.music.velvet.AutoSave.resume(this@BitChordApplication)
+            com.music.velvet.NewSongs.resume(this@BitChordApplication)
+            launch { com.music.velvet.Moments.all.drop(1).collect { com.music.velvet.widgets.Widgets.refresh(this@BitChordApplication, com.music.velvet.widgets.News.NOTES) } }
+            launch { com.music.velvet.Focus.end.drop(1).collect { com.music.velvet.widgets.Widgets.refresh(this@BitChordApplication, com.music.velvet.widgets.News.FOCUS) } }
         }
         // Listens queued before the app was killed go out now rather than
         // waiting for the next play to trigger a flush. Off the joined thread:
@@ -336,7 +340,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             }
             // Covers arriving with a hard cut read as the list flickering as
             // it scrolls; a short fade reads as them developing.
-            .crossfade(200)
+            .crossfade(320)
             .allowHardware(!emulatedGpu)
             .build()
 

@@ -498,51 +498,205 @@
         </provider>
 
         <!--
-          Home-screen widgets. Two providers so the picker lists a 2×2 and a 4×2,
-          both of which are the same widget resized — see MediaWidget.
-
-          Not exported, which is correct for a widget provider despite the
-          launcher being the one that talks to it: the system delivers
-          APPWIDGET_UPDATE to providers regardless, and the button PendingIntents
-          are sent with this app's own identity. Exporting them would only make
-          the update broadcast reachable by anything on the device.
+          The home-screen widgets: see com.music.velvet.widgets. Not exported,
+          which is right although the launcher is what talks to them: the system
+          delivers their broadcasts whatever this says, and their buttons are
+          pressed in this app's own name.
         -->
         <receiver
-            android:name=".widget.MediaWidgetSquare"
+            android:name="com.music.bitchord.widget.MediaWidgetWide"
             android:exported="false"
-            android:label="@string/widget_square_label">
+            android:label="@string/widget_vinyl_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_media_square" />
+                android:resource="@xml/widget_vinyl" />
         </receiver>
 
         <receiver
-            android:name=".widget.MediaWidgetWide"
+            android:name="com.music.velvet.widgets.CassetteWidget"
             android:exported="false"
-            android:label="@string/widget_wide_label">
+            android:label="@string/widget_cassette_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_media_wide" />
+                android:resource="@xml/widget_cassette" />
         </receiver>
 
-        <!-- The 4×1 capsule. Its own provider and layout; see MediaWidgetPill. -->
         <receiver
-            android:name=".widget.MediaWidgetPill"
+            android:name="com.music.bitchord.widget.MediaWidgetSquare"
             android:exported="false"
-            android:label="@string/widget_pill_label">
+            android:label="@string/widget_cover_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_media_pill" />
+                android:resource="@xml/widget_cover" />
         </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.RecordWidget"
+            android:exported="false"
+            android:label="@string/widget_record_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_record" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.bitchord.widget.MediaWidgetPill"
+            android:exported="false"
+            android:label="@string/widget_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_strip" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.WordsWidget"
+            android:exported="false"
+            android:label="@string/widget_words_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_words" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.MomentWidget"
+            android:exported="false"
+            android:label="@string/widget_moment_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_moment" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.FocusWidget"
+            android:exported="false"
+            android:label="@string/widget_focus_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_focus" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.ShelfWidget"
+            android:exported="false"
+            android:label="@string/widget_shelf_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_shelf" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.TodayWidget"
+            android:exported="false"
+            android:label="@string/widget_today_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.WeekWidget"
+            android:exported="false"
+            android:label="@string/widget_week_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_week" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.LovedButton"
+            android:exported="false"
+            android:label="@string/widget_loved_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_loved" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.HearButton"
+            android:exported="false"
+            android:label="@string/widget_hear_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hear" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.NoteButton"
+            android:exported="false"
+            android:label="@string/widget_note_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_note" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.NightButton"
+            android:exported="false"
+            android:label="@string/widget_night_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_night" />
+        </receiver>
+
+        <receiver
+            android:name="com.music.velvet.widgets.WidgetTaps"
+            android:exported="false" />
+
+        <!-- Opened by the launcher, which is another app. -->
+        <activity
+            android:name="com.music.velvet.widgets.ShelfPicker"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <!-- Quick Settings tile: play or pause the last queue. See PlaybackTile. -->
         <service

@@ -980,7 +980,9 @@ class CrossfadeController(
      * side ends as a straight cut; the user's mix settings are left as they are.
      */
     private fun mixingHeld(): Boolean =
-        ListenTogether.state.value.inParty || AppSettings.karaokeEnabled.value
+        ListenTogether.state.value.inParty || AppSettings.karaokeEnabled.value ||
+            // Slowed for this song alone: the next one can't start under it at another speed.
+            com.music.velvet.Sound.onlyThis
 
     /**
      * Puts the Automix window on the seek bar for a track that is not playing.

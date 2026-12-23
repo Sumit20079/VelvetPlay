@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.rounded.Widgets
+import android.Manifest
+import androidx.compose.material.icons.rounded.NotificationsActive
+import com.music.velvet.NewSongs
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -503,6 +507,8 @@ fun SettingsScreen(
                 row(styleTitle, "font", "letters", "colour", "color", "player", "vinyl", "cassette", "icon", "theme", "moving cover") {
                     SettingsRow(Icons.Rounded.Palette, styleTitle, stringResource(R.string.style_detail), onClick = { onOpen(AppRoute.Style) })
                 }
+                val widgetsTitle = stringResource(R.string.widgets)
+                row(widgetsTitle, "home screen", "vinyl", "cassette", "lyrics") { SettingsRow(Icons.Rounded.Widgets, widgetsTitle, stringResource(R.string.widgets_detail), onClick = { onOpen(AppRoute.Widgets) }) }
                 val tasteTitle = stringResource(R.string.your_taste)
                 row(tasteTitle, "language", "artists", "mood", "never again", "friend", "match", "recommendations") {
                     SettingsRow(Icons.Rounded.Favorite, tasteTitle, stringResource(R.string.your_taste_detail), onClick = { onOpen(AppRoute.Taste) })
@@ -556,6 +562,16 @@ fun SettingsScreen(
             SearchableSettingsGroup(search, header = stringResource(R.string.tools)) {
                 val hearTitle = stringResource(R.string.whats_this_song)
                 row(hearTitle, "recognise", "recognize", "shazam", "identify", "microphone") { SettingsRow(Icons.Rounded.Hearing, hearTitle, onClick = { onOpen(AppRoute.Hear) }) }
+                val newSongsTitle = stringResource(R.string.new_songs)
+                row(newSongsTitle, "notification", "alert", "release", "artist") {
+                    val on by NewSongs.on.collectAsStateWithLifecycle()
+                    val context = LocalContext.current
+                    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+                    SettingRow(
+                        newSongsTitle, Icons.Rounded.NotificationsActive, stringResource(R.string.new_songs_detail), checked = on,
+                        onCheck = { NewSongs.set(context, it); if (it && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                    )
+                }
                 val focusTitle = stringResource(R.string.focus_channel)
                 row(focusTitle, "study", "pomodoro", "timer") { SettingsRow(Icons.Rounded.Timer, focusTitle, onClick = { onOpen(AppRoute.Focus) }) }
                 val listenTogetherTitle = stringResource(R.string.listen_together)

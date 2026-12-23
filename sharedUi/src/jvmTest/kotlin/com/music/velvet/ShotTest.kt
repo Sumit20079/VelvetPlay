@@ -135,7 +135,7 @@ class ShotTest {
     @Test fun playerQueue() = shot("player-queue") { PlayerShot(Pane.QUEUE) }
 
     @Test fun looks() = Look.entries.forEach { look -> shot("look-${look.name.lowercase()}", frames = 30) { PlayerShot(null, look.ordinal % 5, look) } }
-    @Test fun looksOpen() = listOf(Look.VINYL, Look.MINIMAL).forEach { look -> shot("open-${look.name.lowercase()}", frames = 30) { PlayerShot(Pane.QUEUE, 2, look) } }
+    @Test fun looksOpen() = listOf(Look.VINYL, Look.MINIMAL, Look.QUIET, Look.PRINT).forEach { look -> shot("open-${look.name.lowercase()}", frames = 30) { PlayerShot(Pane.QUEUE, 2, look) } }
     @Test fun looksSideways() = listOf(Look.VELVET, Look.VINYL, Look.CASSETTE, Look.LYRICS).forEach { look ->
         shot("wide-${look.name.lowercase()}", w = 915, h = 412, frames = 30) { PlayerShot(null, 1, look, wide = true) }
     }
@@ -203,6 +203,19 @@ class ShotTest {
     }
 
     @Test fun library() = shot("library") { LibraryShot() }
+    @Test fun notes() {
+        val now = 1_773_510_600_000L
+        com.music.velvet.Moments.open(null) {}
+        com.music.velvet.Moments.keep(SONGS[4], "Rain on the tin roof, tea gone cold.", now - 90 * 86_400_000L)
+        com.music.velvet.Moments.keep(SONGS[2], "First day of college. Sat at the back.", now - 40 * 86_400_000L)
+        com.music.velvet.Moments.keep(SONGS[3], "Everyone asleep on the train except us.", now - 9 * 86_400_000L)
+        com.music.velvet.Moments.keep(SONGS[1], "Last night bus home after the exam. Nobody talked. Best song ever.", now)
+        shot("moments") { Themed(SONGS[2]) { Box(Modifier.fillMaxSize().velvetPage()) { com.music.velvet.ui.MomentsPage(com.music.velvet.Moments.all.value, PaddingValues(top = 60.dp), {}, {}) } } }
+        shot("note-back", frames = 60) { PlayerShot(null, 1) }
+        shot("note-new") { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { com.music.velvet.ui.KeepMoment(SONGS[1]) {} } } }
+        shot("sound") { Themed(SONGS[3]) { Box(Modifier.fillMaxSize().velvetPage()) { com.music.velvet.ui.SoundDrawer(true) {} } } }
+        com.music.velvet.Moments.open(null) {}
+    }
     @Test fun search() = shot("search") { SearchShot("") }
     @Test fun searchFound() = shot("search-found") { SearchShot("river") }
 

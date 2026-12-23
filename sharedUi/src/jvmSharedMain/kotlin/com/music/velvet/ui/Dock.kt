@@ -128,7 +128,7 @@ fun Dock(
             tabs.forEach { tab ->
                 val on = tab.id == selected
                 // The chosen place takes the room its name needs.
-                val share by animateFloatAsState(if (on) 1.7f else 1f, spring(.72f, 420f), label = "tab")
+                val share by animateFloatAsState(if (on) 1.7f else 1f, Calm, label = "tab")
                 Place(tab, on, Modifier.weight(share)) { if (on) onReselect() else onSelect(tab.id) }
             }
         }
@@ -187,34 +187,31 @@ private fun NowBar(
             Crossfade(rememberRemoteArtworkUrl(song), label = "cover") { url ->
                 Cover(url, 160, Modifier.size(50.dp), RoundedCornerShape(18.dp))
             }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Turn(song, Modifier.weight(1f).padding(horizontal = 12.dp)) { now -> Column(Modifier.fillMaxWidth()) {
                 Text(
-                    song.title,
+                    now.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    song.artist,
+                    now.artist,
                     style = MaterialTheme.typography.bodyMedium,
                     color = tint.accent.copy(alpha = .85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
+            } }
             if (isLoading) {
                 Box(Modifier.size(width = 60.dp, height = 46.dp), Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(22.dp), tint.accent, 3.dp)
                 }
             } else {
-                BlockButton(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                    onPlayPause,
-                    Modifier.size(width = 60.dp, height = 46.dp),
-                    iconSize = 28.dp,
-                )
+                Box(
+                    Modifier.size(width = 60.dp, height = 46.dp).tap(onClick = onPlayPause).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = .12f)),
+                    Alignment.Center,
+                ) { PlayGlyph(isPlaying, stringResource(if (isPlaying) Res.string.pause else Res.string.play), Modifier.size(28.dp), Color.White) }
             }
         }
         Spacer(

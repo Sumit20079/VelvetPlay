@@ -1,5 +1,7 @@
 package com.music.velvet.ui
 
+import com.music.bitchord.sharedui.resources.look_print
+import com.music.bitchord.sharedui.resources.look_quiet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,7 +68,7 @@ fun StylePage(
 
         Section(Res.string.style_player)
         val art = song?.let { rememberRemoteArtworkUrl(it) }
-        LazyRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SideRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(Look.entries) { look ->
                 val on = look == Style.look
                 Column(Modifier.width(132.dp).tap { haptics.play(Haptic.Select); Style.wear(look) }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -183,6 +184,8 @@ private val Look.label get() = when (this) {
     Look.LYRICS -> Res.string.look_lyrics
     Look.MINIMAL -> Res.string.look_minimal
     Look.CLASSIC -> Res.string.look_classic
+    Look.QUIET -> Res.string.look_quiet
+    Look.PRINT -> Res.string.look_print
 }
 
 private val Lettering.label get() = when (this) {

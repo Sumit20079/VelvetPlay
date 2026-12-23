@@ -1,9 +1,12 @@
 package com.music.bitchord.auth
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import com.music.bitchord.data.web.PAGE_LIVES
+import com.music.bitchord.data.web.SafeWebViewClient
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +78,8 @@ fun YtMusicLoginScreen(
     configureWebView: (WebView) -> Unit = {},
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // Goes up when the page has died, which opens it anew.
+    var life by remember { mutableIntStateOf(1) }
     val currentOnCaptured by rememberUpdatedState(onCaptured)
     val currentOnUnavailable by rememberUpdatedState(onCaptureUnavailable)
     val currentOnPageReady by rememberUpdatedState(onPageReady)
@@ -86,6 +91,7 @@ fun YtMusicLoginScreen(
         else captureFrom(view, currentOnCaptured, currentOnUnavailable)
     }
 
+    key(life) {
     AndroidView(
         modifier = modifier.fillMaxSize(),
         factory = { context ->
@@ -103,7 +109,7 @@ fun YtMusicLoginScreen(
                 webChromeClient = QuietWebChromeClient()
                 configureWebView(this)
 
-                webViewClient = object : WebViewClient() {
+                webViewClient = object : SafeWebViewClient({ if (life < PAGE_LIVES) life++ }) {
                     override fun onPageFinished(view: WebView?, url: String?) {
                         // Reaching the Music origin only enables confirmation.
                         // A multi-channel login can still be waiting for the
@@ -118,7 +124,9 @@ fun YtMusicLoginScreen(
                 loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
             }
         },
+        onRelease = { it.destroy() },
     )
+    }
 }
 
 /**

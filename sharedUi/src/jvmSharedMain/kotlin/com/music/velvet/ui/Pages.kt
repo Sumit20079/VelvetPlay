@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -76,6 +75,8 @@ fun PageTop(
     /** Drawn on a wash of colour when there is no picture. */
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    /** The page this is the top of, for growing out of the cover that opened it. */
+    id: String? = null,
     onCredit: (() -> Unit)? = null,
     /** A picture that moves, laid over the still one. */
     moving: (@Composable (Modifier) -> Unit)? = null,
@@ -84,12 +85,14 @@ fun PageTop(
     val tint = LocalTint.current
     Column(modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
-            Box(Modifier.fillMaxWidth().height(pictureHeight).melt(.42f)) {
+            Box(Modifier.fillMaxWidth().height(pictureHeight).grown(id).melt(.42f)) {
                 if (picture == null) {
                     Glow(title, Modifier.matchParentSize())
                     Icon(icon, null, Modifier.align(Alignment.Center).size(96.dp), Color.White.copy(alpha = .55f))
                 } else {
-                    AsyncImage(picture.artworkAt(1080), null, Modifier.matchParentSize().background(tint.lift), contentScale = ContentScale.Crop)
+                    // The cover it grew out of holds the place until the large one is here.
+                    Growth.of(id)?.art?.let { AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+                    AsyncImage(picture.artworkAt(1080), null, Modifier.matchParentSize().then(if (Growth.of(id)?.art == null) Modifier.background(tint.lift) else Modifier), contentScale = ContentScale.Crop)
                 }
             }
             // Beside the still, not inside its layer: a video's own surface takes no mask, so it melts itself.
@@ -222,12 +225,13 @@ fun Spotlight(
     onSave: () -> Unit,
 ) {
     val tint = LocalTint.current
+    val spot = remember { Spot() }
     Row(
         Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 22.dp).fillMaxWidth()
-            .longPressMenuClickable(onClick, onLongPress).clip(RoundedCornerShape(34.dp)).background(tint.lift.copy(alpha = .62f)).padding(12.dp),
+            .opens(item.browseId, spot, 24.dp, item.thumbnailUrl.artworkAt(400)).longPressMenuClickable(onClick, onLongPress).clip(RoundedCornerShape(34.dp)).background(tint.lift.copy(alpha = .62f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(item.thumbnailUrl, 400, Modifier.size(104.dp), RoundedCornerShape(24.dp))
+        Cover(item.thumbnailUrl, 400, Modifier.spot(spot).size(104.dp), RoundedCornerShape(24.dp))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(label, color = tint.accent, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Text(item.title, Modifier.padding(vertical = 2.dp), Color.White, style = MaterialTheme.typography.titleLarge.roomFor(item.title), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -247,7 +251,7 @@ fun Spotlight(
 fun PageShelf(shelf: HomeShelf, shown: Int, onClick: (ShelfItem) -> Unit, onLongPress: ((ShelfItem) -> Unit)?, onShowAll: () -> Unit) {
     Column(Modifier.padding(top = 32.dp)) {
         RowTitle(shelf.title, if (shelf.items.size > shown) onShowAll else null)
-        LazyRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        SideRow(contentPadding = PaddingValues(horizontal = PAGE_GUTTER), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shelf.items.take(shown)) { item ->
                 CoverCard(item, Modifier.width(if (item.isVideo) 232.dp else 160.dp), if (item.isVideo) 16f / 9f else 1f, onClick = { onClick(item) }) { onLongPress?.invoke(item) }
             }

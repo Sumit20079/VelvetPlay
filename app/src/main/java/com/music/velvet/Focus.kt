@@ -1,5 +1,7 @@
 package com.music.velvet
 
+import com.music.velvet.widgets.Widgets
+import com.music.velvet.widgets.News
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -33,18 +35,24 @@ object Focus {
     /** When it ends, on [SystemClock.elapsedRealtime]'s clock. Null while nothing is running. */
     private val _end = MutableStateFlow<Long?>(null)
     val end: StateFlow<Long?> = _end.asStateFlow()
+    /** How long the running one was set for. */
+    var minutes = 25
+        private set
 
     fun start(context: Context, minutes: Int) {
         val app = context.applicationContext
         SleepTimer.start(minutes)
         val end = SleepTimer.deadline.value ?: return
+        this.minutes = minutes
         _end.value = end
+        var drawn = SystemClock.elapsedRealtime()
         watch?.cancel()
         watch = scope.launch {
             while (SystemClock.elapsedRealtime() < end) {
                 delay(minOf(1_000L, (end - SystemClock.elapsedRealtime()).coerceAtLeast(1L)))
                 // The sleep timer was called off or set to something else from the player's menu.
                 val now = SleepTimer.deadline.value
+                if (SystemClock.elapsedRealtime() - drawn >= 60_000) { drawn = SystemClock.elapsedRealtime(); Widgets.refresh(app, News.FOCUS) }
                 if (now != end && SystemClock.elapsedRealtime() < end - 1_500) { _end.value = null; return@launch }
             }
             _end.value = null

@@ -1,5 +1,6 @@
 package com.music.bitchord.data.canvas
 
+import com.music.bitchord.data.web.SafeWebViewClient
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -7,7 +8,6 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebStorage
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.settings.AppSettings
@@ -177,7 +177,7 @@ object SpotifyToken {
                 addJavascriptInterface(TokenBridge(deferred) { pageUrl.get() }, BRIDGE_NAME)
                 webChromeClient = QuietWebChromeClient()
 
-                webViewClient = object : WebViewClient() {
+                webViewClient = object : SafeWebViewClient({ deferred.complete(null) }) {
                     override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
                         !isAllowedSpotifyWebUrl(url)
 

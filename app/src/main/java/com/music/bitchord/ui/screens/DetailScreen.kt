@@ -356,6 +356,7 @@ fun DetailScreen(
                     picture = page.thumbnailUrl,
                     pictureHeight = pictureHeight,
                     icon = page.placeholderIcon(),
+                    id = page.browseId,
                     onCredit = artist?.let { { onArtistClick(it.artistId!!, it.artist) } },
                     moving = visibleCanvas?.let { clip -> { m -> CanvasArtworkPlayer(canvas = clip, isPlaying = true, bottomFade = .58f, modifier = m) } },
                     actions = if (songs.isEmpty()) null else {

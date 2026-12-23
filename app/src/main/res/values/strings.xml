@@ -1622,6 +1622,62 @@
     <string name="connect_addon_failed">Couldn\'t add %1$s</string>
     <string name="connect_footer">Works on the same Wi-Fi or Ethernet network, on this phone\'s hotspot, and over USB tethering. A paired PC reconnects by itself, even after a restart or an IP address change.</string>
     <!-- Velvet Play's own -->
+    <string name="widgets" translatable="false">Widgets</string>
+    <string name="widgets_detail" translatable="false">For your home screen. Tap one to put it there.</string>
+    <string name="widgets_by_hand" translatable="false">Press and hold your home screen, open Widgets and look for Velvet Play.</string>
+    <string name="widgets_stuck" translatable="false">A widget has stopped changing</string>
+    <string name="widgets_stuck_detail" translatable="false">Your phone has put Velvet Play to sleep. Open Battery here and allow background activity.</string>
+    <string name="widget_vinyl_label" translatable="false">Vinyl</string>
+    <string name="widget_vinyl_detail" translatable="false">A record of what is playing, with its buttons beside it</string>
+    <string name="widget_cassette_label" translatable="false">Cassette</string>
+    <string name="widget_cassette_detail" translatable="false">What is playing, on a tape in its own colours</string>
+    <string name="widget_cover_label" translatable="false">Cover</string>
+    <string name="widget_cover_detail" translatable="false">The cover and a play button</string>
+    <string name="widget_record_label" translatable="false">Record</string>
+    <string name="widget_record_detail" translatable="false">A whole record with Play in the middle</string>
+    <string name="widget_strip_label" translatable="false">Strip</string>
+    <string name="widget_strip_detail" translatable="false">The song and its buttons, in one row</string>
+    <string name="widget_words_label" translatable="false">Lyrics</string>
+    <string name="widget_words_detail" translatable="false">The line being sung, as it is sung</string>
+    <string name="widget_moment_label" translatable="false">Moment</string>
+    <string name="widget_moment_detail" translatable="false">A note you left with a song. Tap it to play the song</string>
+    <string name="widget_focus_label" translatable="false">Focus timer</string>
+    <string name="widget_focus_detail" translatable="false">Twenty-five minutes of calm music, one tap to start</string>
+    <string name="widget_shelf_label" translatable="false">Your playlists</string>
+    <string name="widget_shelf_detail" translatable="false">A playlist you pick, each cover one tap from playing</string>
+    <string name="widget_today_label" translatable="false">Song of the day</string>
+    <string name="widget_today_detail" translatable="false">One song you haven’t heard yet, new every day</string>
+    <string name="widget_week_label" translatable="false">Your week</string>
+    <string name="widget_week_detail" translatable="false">How long you listened, and to whom</string>
+    <string name="widget_loved_label" translatable="false">Something I love</string>
+    <string name="widget_loved_detail" translatable="false">Plays a song you play a lot</string>
+    <string name="widget_hear_label" translatable="false">What’s this song?</string>
+    <string name="widget_hear_detail" translatable="false">Names the song playing around you</string>
+    <string name="widget_note_label" translatable="false">Keep a moment</string>
+    <string name="widget_note_detail" translatable="false">Writes a note for the song playing now</string>
+    <string name="widget_night_label" translatable="false">Late night</string>
+    <string name="widget_night_detail" translatable="false">Plays what you play late at night</string>
+    <string name="widget_no_words" translatable="false">No timed lyrics for this song</string>
+    <string name="widget_moment_ask" translatable="false">What does tonight sound like? Leave a note with a song.</string>
+    <string name="widget_focus_start" translatable="false">Tap to start</string>
+    <string name="widget_play_all" translatable="false">Play all</string>
+    <string name="widget_pick" translatable="false">Pick a playlist</string>
+    <string name="widget_today" translatable="false">New today, for you</string>
+    <string name="widget_today_none" translatable="false">Play some songs first. Then one comes each day.</string>
+    <string name="widget_week" translatable="false">This week</string>
+    <string name="widget_mostly" translatable="false">Mostly %1$s</string>
+    <string name="widget_week_none" translatable="false">Nothing played yet</string>
+    <string name="widget_loved" translatable="false">Something I love</string>
+    <string name="widget_night" translatable="false">Late night</string>
+    <string name="widget_found_nothing" translatable="false">Nothing to play yet</string>
+    <string name="new_songs" translatable="false">New songs from your artists</string>
+    <string name="new_songs_detail" translatable="false">A notification when someone you play a lot puts something out</string>
+    <string name="new_from" translatable="false">New from %1$s</string>
+    <string name="new_song_out" translatable="false">%1$s, out now</string>
+    <string name="moment_short" translatable="false">Keep a moment</string>
+    <string name="sound_short" translatable="false">How it sounds</string>
+    <string name="party_short" translatable="false">Listen together</string>
+    <string name="moments_place" translatable="false">Moments</string>
     <string translatable="false" name="smart_empty">Nothing here yet. It fills up as you listen.</string>
     <string translatable="false" name="auto_save_title">My top songs</string>
     <string translatable="false" name="advanced">Advanced</string>

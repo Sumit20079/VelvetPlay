@@ -1,7 +1,8 @@
 package com.music.velvet.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -66,16 +67,39 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.player.PlayerSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
+ * Something that follows a finger and then settles by itself. The finger's
+ * moves are taken there and then: handed to a coroutine instead, the last of
+ * them could land after the finger had gone, stop the way back and leave a
+ * cover stuck half off the screen.
+ */
+internal class Glide(from: Float) {
+    var at by mutableFloatStateOf(from)
+        private set
+    private var run: Job? = null
+
+    fun drag(to: Float) { run?.cancel(); at = to }
+
+    /** Runs [steps], which move it with [to], until done or caught by a finger or by a newer run. */
+    fun run(scope: CoroutineScope, steps: suspend Glide.() -> Unit) { run?.cancel(); run = scope.launch { steps() } }
+
+    suspend fun to(target: Float, spec: AnimationSpec<Float>, velocity: Float = 0f) = animate(at, target, velocity, spec) { v, _ -> at = v }
+}
+
+/**
  * Where the cover is under a finger carrying it off, in widths of itself. Made
  * anew with each song, so its first frame is already in place.
  */
-internal class Slide(val at: Animatable<Float, AnimationVector1D>, private val before: Before) {
+internal class Slide(from: Float, private val before: Before) {
+    val glide = Glide(from)
+    val at get() = glide.at
     var width by mutableFloatStateOf(1f)
     internal class Before(var index: Int, var id: String) { var swiped = 0 }
     fun swiped(way: Int) { before.swiped = way }
@@ -92,13 +116,14 @@ internal fun rememberSlide(song: Song, queueIndex: Int, neighbours: Boolean): Sl
             queueIndex < before.index -> -1f
             else -> 1f
         }
-        Slide(Animatable(from), before)
+        Slide(from, before)
     }
     SideEffect {
         before.index = queueIndex
         if (before.id != song.videoId) { before.id = song.videoId; before.swiped = 0 }
     }
-    LaunchedEffect(slide) { slide.at.animateTo(0f, spring(.88f, 340f)) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(slide) { if (slide.at != 0f) slide.glide.run(scope) { to(0f, Calm) } }
     return slide
 }
 
@@ -117,21 +142,29 @@ internal fun Modifier.skips(
     val scope = rememberCoroutineScope()
     onSizeChanged { slide.width = it.width.toFloat().coerceAtLeast(1f) }.draggable(
         rememberDraggableState { delta ->
-            if (!locked) scope.launch { slide.at.snapTo((slide.at.value + delta / slide.width).coerceIn(-1f, 1f)) }
+            if (locked) return@rememberDraggableState
+            // Pulls back when there is nothing that way, so it never looks as though there was.
+            val give = if (slide.at < 0f && !canNext) .3f else 1f
+            slide.glide.drag((slide.at + delta * give / slide.width).coerceIn(-1f, 1f))
         },
         Orientation.Horizontal,
         enabled = enabled,
         onDragStopped = { velocity ->
             if (locked) return@draggable onBlocked()
-            val go = slide.at.value + velocity / slide.width * .12f
-            when {
-                go < -.32f && canNext -> { slide.at.animateTo(-1f, spring(1f, 700f)); slide.swiped(1); onNext() }
-                go > .32f && previousRestarts() -> onPrevious()
-                go > .32f -> { slide.at.animateTo(1f, spring(1f, 700f)); slide.swiped(-1); onPrevious() }
+            val speed = velocity / slide.width
+            val go = slide.at + speed * .12f
+            val way = when { go < -.32f && canNext -> 1; go > .32f && !previousRestarts() -> -1; else -> 0 }
+            if (go > .32f && way == 0) onPrevious()
+            slide.glide.run(scope) {
+                if (way != 0) {
+                    to(-way.toFloat(), spring(1f, 520f), speed)
+                    slide.swiped(way)
+                    if (way > 0) onNext() else onPrevious()
+                    // The next song brings its own slide. If none comes, never leave the player without its cover.
+                    delay(1_200)
+                }
+                to(0f, Calm)
             }
-            // Nothing came of it, or the host refused: never leave the player without its cover.
-            if (abs(slide.at.value) == 1f) delay(1_200)
-            slide.at.animateTo(0f, spring(.8f, 380f))
         },
     )
 }
@@ -191,6 +224,8 @@ internal fun Stage(look: Look, song: Song, art: String?, isPlaying: Boolean, pro
             Look.VINYL -> Vinyl(art, isPlaying, progress, minOf(side, 380.dp))
             Look.CASSETTE -> minOf(maxWidth, 440.dp, maxHeight * CASSETTE_RATIO).let { Cassette(song, art, isPlaying, progress, Modifier.size(it, it / CASSETTE_RATIO)) }
             Look.MINIMAL -> Framed(art, isPlaying, side * .86f, 52.dp)
+            Look.QUIET -> Framed(art, isPlaying, side, 26.dp)
+            Look.PRINT -> Printed(art, isPlaying, side)
             else -> Framed(art, isPlaying, side, 30.dp)
         }
     }

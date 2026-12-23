@@ -1,5 +1,7 @@
 package com.music.velvet
 
+import com.music.velvet.widgets.WidgetsPage
+import com.music.velvet.ui.MomentsPage
 import com.music.velvet.ui.TidyPage
 import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.OfflinePlaylists
@@ -100,6 +102,8 @@ class OwnHost(
     /** Plays the first of what a search finds, and more like it after. */
     val playFound: (query: String) -> Unit,
     val playAll: (List<Song>, title: String) -> Unit,
+    /** Plays a song and more like it. */
+    val play: (Song) -> Unit,
     val pause: () -> Unit,
     /** Takes songs out of a playlist of theirs. False if it couldn't. */
     val takeOut: suspend (browseId: String, songs: List<Song>) -> Boolean,
@@ -107,7 +111,7 @@ class OwnHost(
 
 /** Whether [route] is one of the pages drawn here. */
 fun isOwn(route: AppRoute?): Boolean = when (route) {
-    AppRoute.Style, AppRoute.Taste, AppRoute.Match, AppRoute.Hear, AppRoute.Focus, AppRoute.AutoSave, is AppRoute.Ringtone, is AppRoute.Tidy -> true
+    AppRoute.Style, AppRoute.Taste, AppRoute.Match, AppRoute.Hear, AppRoute.Focus, AppRoute.AutoSave, AppRoute.Moments, AppRoute.Widgets, is AppRoute.Ringtone, is AppRoute.Tidy -> true
     else -> false
 }
 
@@ -120,6 +124,11 @@ fun OwnPage(route: AppRoute, host: OwnHost, contentPadding: PaddingValues) {
         AppRoute.Hear -> HearHost(host, contentPadding)
         AppRoute.Focus -> FocusHost(host, contentPadding)
         AppRoute.AutoSave -> AutoSaveHost(contentPadding)
+        AppRoute.Widgets -> WidgetsPage(contentPadding)
+        AppRoute.Moments -> {
+            val all by Moments.all.collectAsStateWithLifecycle()
+            MomentsPage(all, contentPadding, onPlay = { host.play(it.song()) }, onForget = Moments::forget)
+        }
         is AppRoute.Ringtone -> RingtoneHost(route.song, host, contentPadding)
         is AppRoute.Tidy -> TidyHost(route, host, contentPadding)
         else -> Unit

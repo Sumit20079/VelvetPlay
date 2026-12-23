@@ -1,5 +1,8 @@
 package com.music.velvet.ui
 
+import com.music.bitchord.sharedui.resources.keep_moment
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.ui.graphics.lerp
 import com.music.bitchord.sharedui.resources.more_controls
 import com.music.bitchord.sharedui.resources.less_controls
 import com.music.bitchord.ui.player.KeepScreenOn
@@ -176,7 +179,12 @@ internal fun Player(
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     /** Opens who is listening along, or the page to start that on. */
     onParty: () -> Unit,
+    /** Writes something down to be kept with this song. */
+    onMoment: () -> Unit = {},
     onOutput: () -> Unit,
+    onClose: () -> Unit = {},
+    /** Goes to where the song is playing from. */
+    onSource: () -> Unit = {},
     lyricsPane: @Composable (Modifier) -> Unit,
     queuePane: @Composable (Modifier) -> Unit,
     /** The drawers that rise over the player, given what they blur. */
@@ -212,6 +220,8 @@ internal fun Player(
 
     // The first look, held upright, is the one that runs the cover to the edges.
     val bleeds = !sideways && video == null && (look == Look.VELVET || look == Look.LYRICS)
+    // The two bare looks are laid out by themselves; on its side the phone has only the one player.
+    val clean = look.clean && !sideways
     val taps = remember { Taps() }
     val like = { if (canLike && likeStatus != LikeStatus.LIKE) onToggleLike() }
     val progress = { if (durationMs > 0) position.positionMs / durationMs.toFloat() else 0f }
@@ -226,23 +236,47 @@ internal fun Player(
             val slide = rememberSlide(song, queueIndex, neighbours = false)
             Box(
                 room.skips(slide, true, locked, hasNext, next, previous, restarts, onBlockedControl).likes(taps, canLike, like)
-                    .graphicsLayer { translationX = slide.at.value * size.width * 1.15f },
+                    .graphicsLayer { translationX = slide.at * size.width * 1.15f },
                 Alignment.Center,
             ) {
-                Stage(look, song, art, isPlaying, progress, Modifier.fillMaxSize())
+                if (clean && look == Look.PRINT) BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+                    val side = minOf(maxWidth, maxHeight - 46.dp)
+                    Column(Modifier.width(side)) {
+                        Printed(art, isPlaying, side)
+                        Seek(song, position, durationMs, isLoading, locked, onSeekFraction, onOutput, thickness = 5.dp, plainTimes = true)
+                    }
+                } else Stage(look, song, art, isPlaying, progress, Modifier.fillMaxSize())
                 Heart(taps)
             }
         }
     }
-    val title: @Composable () -> Unit = {
+    val play: @Composable (Dp) -> Unit = { size ->
+        PlayButton(isPlaying, isLoading, Modifier.size(size), CircleShape, lerp(LocalTint.current.accent, Color.White, .4f)) { haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume); onPlayPause() }
+    }
+    val title: @Composable () -> Unit = title@{
+        if (clean) return@title CleanTitle(look, song, canLike, likeStatus, onToggleLike, onOpenArtist) { play(82.dp) }
         Title(song, canLike, likeStatus, onToggleLike, onOpenArtist, look, sideways)
         if (look != Look.MINIMAL) LyricLineNow(song, lyrics, lyricsUnavailable, position, isPlaying, durationMs) { toggle(Pane.LYRICS) }
     }
-    val controls: @Composable ColumnScope.() -> Unit = {
+    val canPrevious = !locked && (hasPrevious || durationMs > 0)
+    val controls: @Composable ColumnScope.() -> Unit = controls@{
+        if (clean) {
+            AnimatedContent(look == Look.PRINT && pane == Pane.COVER, transitionSpec = { fadeIn(tween(240, 60)) togetherWith fadeOut(tween(120)) }, label = "controls") { print ->
+                if (print) Column {
+                    PrintRow(canPrevious, !locked && hasNext, previous, next, canLike, likeStatus, onToggleLike) { toggle(Pane.QUEUE) }
+                    WordsCard(song, queue.getOrNull(queueIndex + 1), lyrics.takeUnless { lyricsUnavailable }, position, isPlaying, { toggle(Pane.LYRICS) }) { toggle(Pane.QUEUE) }
+                } else Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 12.dp)) {
+                    Seek(song, position, durationMs, isLoading, locked, onSeekFraction, onOutput, thickness = 4.dp, inline = true)
+                    Spacer(Modifier.height(10.dp))
+                    OneRow(pane, canPrevious, !locked && hasNext, previous, next, ::toggle) { play(92.dp) }
+                }
+            }
+            return@controls
+        }
         // The smallest look keeps the rest out of sight until asked, and brings it out with a page open.
         var all by rememberSaveable { mutableStateOf(false) }
         val whole = look != Look.MINIMAL || all || pane != Pane.COVER || sideways
-        val plain = look == Look.CLASSIC || look == Look.MINIMAL
+        val plain = look == Look.CLASSIC || look == Look.MINIMAL || look.clean
         Seek(song, position, durationMs, isLoading, locked, onSeekFraction, onOutput, bare = !whole, thickness = if (plain) 5.dp else 11.dp)
         Spacer(Modifier.height(if (sideways) 8.dp else 14.dp))
         if (whole) {
@@ -258,10 +292,9 @@ internal fun Player(
                 PanePill(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(Res.string.up_next), pane == Pane.QUEUE, still, Modifier.weight(1f)) { toggle(Pane.QUEUE) }
                 val party by PlayerPlatform.host.party.collectAsStateWithLifecycle()
                 val tint = LocalTint.current
-                BlockButton(
-                    Icons.Rounded.Groups, stringResource(Res.string.listen_together), onParty, Modifier.size(54.dp, 52.dp),
-                    fill = if (party.inParty) tint.accent else still, ink = if (party.inParty) tint.deep else Color.White, iconSize = 25.dp,
-                )
+                // Who is listening along, while anyone is. Otherwise that is in the menu, and this keeps a moment.
+                if (party.inParty) BlockButton(Icons.Rounded.Groups, stringResource(Res.string.listen_together), onParty, Modifier.size(54.dp, 52.dp), tint.accent, tint.deep, 25.dp)
+                else BlockButton(Icons.Rounded.StickyNote2, stringResource(Res.string.keep_moment), onMoment, Modifier.size(54.dp, 52.dp), still, iconSize = 24.dp)
                 BlockButton(Icons.Rounded.MoreHoriz, stringResource(Res.string.more), onOpenMenu, Modifier.size(54.dp, 52.dp), still, iconSize = 26.dp)
             }
         }
@@ -293,7 +326,7 @@ internal fun Player(
                     Column(Modifier.weight(1f)) { title(); controls() }
                 }
             } else {
-                BoxWithConstraints(Modifier.fillMaxSize().hazeSource(haze).velvetPage(tint, full = true)) {
+                BoxWithConstraints(Modifier.fillMaxSize().hazeSource(haze).then(if (clean) Modifier.cleanPage(look, tint) else Modifier.velvetPage(tint, full = true))) {
                     val density = LocalDensity.current
                     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     // What the controls leave free, measured while the cover is up and held while it isn't.
@@ -331,11 +364,12 @@ internal fun Player(
                     }
                     AnimatedVisibility(
                         !bleeds && pane == Pane.COVER,
-                        Modifier.fillMaxWidth().padding(top = top + 26.dp).height((maxHeight - top - 26.dp - with(density) { controlsHeight.toDp() }).coerceAtLeast(120.dp)),
+                        Modifier.fillMaxWidth().padding(top = top + if (clean) 56.dp else 26.dp).height((maxHeight - top - (if (clean) 56.dp else 26.dp) - with(density) { controlsHeight.toDp() }).coerceAtLeast(120.dp)),
                         enter = fadeIn(tween(260, 90)) + scaleIn(tween(260, 90), .9f), exit = fadeOut(tween(140)) + scaleOut(tween(140), .92f),
                     ) {
                         stage(Modifier.fillMaxSize().padding(horizontal = if (video != null) 14.dp else 28.dp, vertical = 14.dp))
                     }
+                    ReturningNote(song, pane == Pane.COVER && video == null, Modifier.align(Alignment.TopCenter).padding(top = top + maxWidth * .56f).width(minOf(276.dp, maxWidth * .72f)))
                     // The song beside its folded cover.
                     AnimatedVisibility(
                         pane != Pane.COVER,
@@ -351,7 +385,10 @@ internal fun Player(
                             if (canLike) LikeBlock(likeStatus, onToggleLike)
                         }
                     }
-                    Box(
+                    AnimatedVisibility(clean && pane == Pane.COVER, enter = fadeIn(tween(260, 90)), exit = fadeOut(tween(120))) {
+                        CleanTop(look, song, onClose, onSource, onOpenMenu, Modifier.padding(top = top + 6.dp))
+                    }
+                    if (!clean || pane != Pane.COVER) Box(
                         Modifier.align(Alignment.TopCenter).padding(top = top + 6.dp).size(46.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .55f)),
                     )
 
@@ -361,8 +398,8 @@ internal fun Player(
                             .widthIn(max = 600.dp)
                             .fillMaxWidth()
                             .onSizeChanged { if (pane == Pane.COVER) controlsHeight = maxOf(it.height, if (bleeds) foldedHeight else 0) else foldedHeight = it.height }
-                            .navigationBarsPadding()
-                            .padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
+                            .then(if (look == Look.PRINT && clean && pane == Pane.COVER) Modifier else Modifier.navigationBarsPadding().padding(bottom = 14.dp))
+                            .padding(horizontal = 24.dp),
                     ) {
                         AnimatedVisibility(
                             pane == Pane.COVER,
@@ -395,10 +432,10 @@ private fun Title(
     val centred = look == Look.MINIMAL && !sideways
     val small = sideways || look == Look.CLASSIC || centred
     Row(verticalAlignment = if (small) Alignment.CenterVertically else Alignment.Bottom) {
-        Column(Modifier.weight(1f).padding(end = if (centred) 0.dp else 14.dp), horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
+        Turn(song, Modifier.weight(1f).padding(end = if (centred) 0.dp else 14.dp)) { now -> Column(Modifier.fillMaxWidth(), horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             Text(
-                song.title,
-                style = (if (small) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge).roomFor(song.title),
+                now.title,
+                style = (if (small) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge).roomFor(now.title),
                 color = Color.White,
                 textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                 maxLines = if (sideways) 1 else 2,
@@ -406,13 +443,13 @@ private fun Title(
             )
             Spacer(Modifier.height(if (small) 2.dp else 4.dp))
             ArtistCreditsMarquee(
-                text = song.artist,
-                credits = remember(song.artist, song.artists, song.artistId) { artistCredits(song.artist, song.artists, song.artistId) },
+                text = now.artist,
+                credits = remember(now.artist, now.artists, now.artistId) { artistCredits(now.artist, now.artists, now.artistId) },
                 style = (if (small) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(fontWeight = MaterialTheme.typography.bodyLarge.fontWeight),
                 color = tint.accent,
                 onOpenArtist = onOpenArtist,
             )
-        }
+        } }
         if (canLike && !centred) LikeBlock(likeStatus, onToggleLike)
     }
     if (centred) Spacer(Modifier.height(18.dp))
@@ -480,14 +517,14 @@ private fun Sleeve(
                     1080,
                     Modifier
                         .fillMaxSize()
-                        .offset { IntOffset(((slide.at.value + step) * slide.width).toInt(), 0) }
+                        .offset { IntOffset(((slide.at + step) * slide.width).toInt(), 0) }
                         .graphicsLayer { alpha = light },
                     RectangleShape,
                 )
             }
         }
         // Outside the layer above: a video has its own surface, which takes no mask but its own.
-        moving?.invoke(Modifier.fillMaxSize().graphicsLayer { translationX = slide.at.value * slide.width })
+        moving?.invoke(Modifier.fillMaxSize().graphicsLayer { translationX = slide.at * slide.width })
         over()
     }
 }
@@ -547,6 +584,10 @@ internal fun Seek(
     /** Only the bar, for a look that keeps its times to itself. */
     bare: Boolean = false,
     thickness: Dp = 11.dp,
+    /** The times at either end of the bar, on the same line. */
+    inline: Boolean = false,
+    /** The times under the bar and nothing between them. */
+    plainTimes: Boolean = false,
 ) {
     val tint = LocalTint.current
     val haptics = rememberHaptics()
@@ -555,7 +596,16 @@ internal fun Seek(
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
     val mix by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
     val whole by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
-    Column {
+    val left = when {
+        // A song brought back from last time has no length until it is played.
+        durationMs <= 0 -> ""
+        whole -> formatTime(durationMs)
+        else -> "-" + formatTime(((1f - shown) * durationMs).toLong())
+    }
+    val time: @Composable (String, TextAlign) -> Unit = { text, align ->
+        Text(text, Modifier.width(50.dp), Color.White.copy(alpha = if (inline || plainTimes) .62f else .8f), style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = align)
+    }
+    val bar: @Composable (Modifier) -> Unit = { room ->
         ThinSlider(
             value = shown,
             onValueChange = {
@@ -572,9 +622,18 @@ internal fun Seek(
             activeHeight = 20.dp,
             activeColor = tint.accent,
             inactiveColor = Color.White.copy(alpha = .17f),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = room,
         )
-        if (!bare) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    }
+    if (inline) return Row(verticalAlignment = Alignment.CenterVertically) {
+        time(formatTime((shown * durationMs).toLong()), TextAlign.Start)
+        bar(Modifier.weight(1f))
+        time(left, TextAlign.End)
+    }
+    Column {
+        bar(Modifier.fillMaxWidth())
+        if (plainTimes) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { time(formatTime((shown * durationMs).toLong()), TextAlign.Start); time(left, TextAlign.End) }
+        else if (!bare) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Lets the label between them sit in the true middle whatever the times are.
             Text(formatTime((shown * durationMs).toLong()), Modifier.width(54.dp), Color.White.copy(alpha = .8f), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             Row(
@@ -586,12 +645,7 @@ internal fun Seek(
                 PlaybackQualityLabel(song, isLoading, Modifier.padding(start = 6.dp))
             }
             Text(
-                when {
-                    // A song brought back from last time has no length until it is played.
-                    durationMs <= 0 -> ""
-                    whole -> formatTime(durationMs)
-                    else -> "-" + formatTime(((1f - shown) * durationMs).toLong())
-                }, Modifier.width(54.dp), Color.White.copy(alpha = .8f),
+                left, Modifier.width(54.dp), Color.White.copy(alpha = .8f),
                 style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = TextAlign.End,
             )
         }
@@ -637,17 +691,13 @@ internal fun Transport(
 }
 
 @Composable
-private fun PlayButton(isPlaying: Boolean, isLoading: Boolean, modifier: Modifier, shape: Shape, onClick: () -> Unit) {
+private fun PlayButton(isPlaying: Boolean, isLoading: Boolean, modifier: Modifier, shape: Shape, fill: Color = LocalTint.current.accent, onClick: () -> Unit) {
     val tint = LocalTint.current
-    Box(modifier.tap(onClick = onClick).clip(shape).background(tint.accent), Alignment.Center) {
+    Box(modifier.tap(onClick = onClick).clip(shape).background(fill), Alignment.Center) {
         if (isLoading) {
             CircularProgressIndicator(Modifier.size(32.dp), tint.deep, 4.dp)
         } else {
-            Icon(
-                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                Modifier.size(46.dp), tint.deep,
-            )
+            PlayGlyph(isPlaying, stringResource(if (isPlaying) Res.string.pause else Res.string.play), Modifier.size(46.dp), tint.deep)
         }
     }
 }

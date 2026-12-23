@@ -1,5 +1,6 @@
 package com.music.velvet.ui
 
+import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.own_playlists
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -115,7 +116,7 @@ fun Library(
             .flatMap { shelf -> shelf.items.map { Hung(it, round = shelf.title == ARTISTS, pinned = it.browseId in pinned) } }
             .distinctBy { it.item.browseId ?: it.item.title }
     }
-    PullToRefresh(refreshing, onRefresh, pullState) {
+    Arrives(ready = wall.isNotEmpty()) { PullToRefresh(refreshing, onRefresh, pullState) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val columns = (maxWidth / 190.dp).toInt().coerceIn(2, 5)
             LazyColumn(
@@ -151,21 +152,23 @@ fun Library(
                 if (!signedIn) item(key = "sign-in") { SignInTile(onSignIn) }
                 if (shelves.size > 1) {
                     item(key = "filter") {
-                        Row(
-                            Modifier.padding(top = 24.dp).horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER),
-                            Arrangement.spacedBy(8.dp),
-                        ) {
-                            // No "All": tapping the lit one again puts everything back.
-                            shelves.forEach { shelf ->
-                                val on = shelf.title == chosen
-                                Pill(localizeShelfTitle(shelf.title), on) { filter = shelf.title.takeUnless { on } }
+                        Sideways {
+                            Row(
+                                Modifier.padding(top = 24.dp).horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER),
+                                Arrangement.spacedBy(8.dp),
+                            ) {
+                                // No "All": tapping the lit one again puts everything back.
+                                shelves.forEach { shelf ->
+                                    val on = shelf.title == chosen
+                                    Pill(localizeShelfTitle(shelf.title), on) { filter = shelf.title.takeUnless { on } }
+                                }
                             }
                         }
                     }
                 }
-                itemsIndexed(wall.chunked(columns), key = { index, _ -> "wall:$index" }) { _, line ->
+                itemsIndexed(wall.chunked(columns), key = { index, _ -> "wall:$index" }) { index, line ->
                     Row(
-                        Modifier.fillMaxWidth().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp).animateContentSize(),
+                        Modifier.arrives(index).fillMaxWidth().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp).animateContentSize(),
                         Arrangement.spacedBy(12.dp),
                     ) {
                         line.forEach { Saved(it, Modifier.weight(1f), { onItemClick(it.item) }) { onItemLongPress(it.item) } }
@@ -179,7 +182,7 @@ fun Library(
                 }
             }
         }
-    }
+    } }
 }
 
 /** YouTube's own names for these two shelves, which is what they are told apart by whatever language is up. */
@@ -221,8 +224,9 @@ private fun Make(icon: ImageVector, label: String, modifier: Modifier, onClick: 
 @Composable
 private fun Saved(hung: Hung, modifier: Modifier, onClick: () -> Unit, onLongPress: () -> Unit) {
     val item = hung.item
-    Column(modifier.longPressMenuClickable(onClick, onLongPress)) {
-        Box {
+    val spot = remember { Spot() }
+    Column(modifier.opens(item.browseId, spot, 30.dp, item.thumbnailUrl.artworkAt(544)).longPressMenuClickable(onClick, onLongPress)) {
+        Box(Modifier.spot(spot)) {
             val shape = if (hung.round) CircleShape else RoundedCornerShape(30.dp)
             if (item.thumbnailUrl == null) {
                 Glow(item.title, Modifier.fillMaxWidth().aspectRatio(1f).clip(shape))

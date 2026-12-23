@@ -1,5 +1,9 @@
 package com.music.bitchord.auth
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import com.music.bitchord.data.web.PAGE_LIVES
+import com.music.bitchord.data.web.SafeWebViewClient
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.view.View
@@ -8,7 +12,6 @@ import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -89,8 +92,11 @@ fun SpotifyLoginScreen(
     modifier: Modifier = Modifier,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // Goes up when the page has died, which opens it anew.
+    var life by remember { mutableIntStateOf(1) }
     var canGoBack by remember { mutableStateOf(false) }
 
+    key(life) {
     AndroidView(
         modifier = modifier.fillMaxSize(),
         factory = { context ->
@@ -117,7 +123,7 @@ fun SpotifyLoginScreen(
 
                 webChromeClient = QuietWebChromeClient()
                 var sent = false
-                webViewClient = object : WebViewClient() {
+                webViewClient = object : SafeWebViewClient({ if (life < PAGE_LIVES) life++ }) {
                     // Spotify's own pages and the identity providers its sign-in
                     // hands off to; anything else is not part of logging in.
                     override fun shouldOverrideUrlLoading(
@@ -148,6 +154,7 @@ fun SpotifyLoginScreen(
         },
         onRelease = { it.destroy() },
     )
+    }
 
     BackHandler(enabled = canGoBack) {
         webView?.goBack()
