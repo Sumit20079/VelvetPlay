@@ -2,6 +2,8 @@
 
 A free, open-source music player for Android, with no ads. It plays YouTube Music and the songs you own.
 
+**[Download Velvet Play](https://sumit20079.github.io/VelvetPlay/)**
+
 ![Two of the eight players, a moment coming back, and the widgets](docs/look.png)
 
 ## What it does
