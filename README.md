@@ -22,7 +22,6 @@ A free, open-source music player for Android, with no ads. It plays YouTube Musi
 - **New songs** from the artists you play most, in a notification.
 - **Playlists that fill themselves**: On repeat, Forgotten favourites and Late night.
 - **Offline**: your most played songs are saved for you, on Wi-Fi or on mobile data too.
-- **What's this song?** names the song playing in the room.
 - **Tools**: ringtone maker, focus timer, playlist clean-up, voice search, and a taste match with a friend.
 - **Listen Together**, an equalizer, songs mixed into each other, and lyrics in time with the music.
 
