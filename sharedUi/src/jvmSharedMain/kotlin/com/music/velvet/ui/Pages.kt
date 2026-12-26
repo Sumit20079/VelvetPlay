@@ -157,7 +157,7 @@ fun WordBlock(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier.tap(onClick = onClick).height(56.dp).clip(RoundedCornerShape(22.dp)).background(fill).padding(horizontal = 18.dp),
+        modifier.tap(onClick = onClick).height(56.dp).raised(RoundedCornerShape(22.dp), fill).padding(horizontal = 18.dp),
         Arrangement.Center, Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, Modifier.padding(end = 7.dp).size(27.dp), ink)

@@ -98,7 +98,7 @@ suspend fun youtubeSeedFor(song: Song): String? {
  */
 suspend fun ownSongsToPlayOn(existing: List<Song>, limit: Int = MAX_QUEUED_AUTOPLAY): List<Song> {
     val own = com.music.bitchord.data.stats.ListeningStats.heard().sortedByDescending { it.plays }.take(80).map { it.song }
-    return QueueBuilder.extend(existing, own.filter(com.music.velvet.Taste::allows).shuffled(), limit).map { it.asQueueEntry(QueueTier.AUTOPLAY) }
+    return QueueBuilder.extend(existing, own.filter { com.music.velvet.Taste.allows(it) && com.music.velvet.Taste.leads(it.artist) }.shuffled(), limit).map { it.asQueueEntry(QueueTier.AUTOPLAY) }
 }
 
 /**

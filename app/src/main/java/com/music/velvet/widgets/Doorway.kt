@@ -1,5 +1,6 @@
 package com.music.velvet.widgets
 
+import com.music.velvet.Driving
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -28,6 +29,7 @@ object Doorway {
     const val FOCUS = "focus"
     const val HEAR = "hear"
     const val REPLAY = "replay"
+    const val DRIVE = "drive"
     private const val EXTRA = "velvet.place"
 
     private val _asked = MutableStateFlow<String?>(null)
@@ -43,10 +45,11 @@ object Doorway {
     fun gone() { _asked.value = null }
 
     internal fun to(context: Context, place: String): PendingIntent = PendingIntent.getActivity(
-        context, place.hashCode(),
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).apply { if (place == PLAYER) putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true) else putExtra(EXTRA, place) },
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        context, place.hashCode(), intent(context, place), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+
+    internal fun intent(context: Context, place: String): Intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .apply { if (place == PLAYER) putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true) else putExtra(EXTRA, place) }
 }
 
 /** Goes where a widget asked, once there is somewhere to go from. */
@@ -60,6 +63,7 @@ fun Doorman(song: Song?, playerUp: Boolean, go: (AppRoute) -> Unit) {
             Doorway.HEAR -> go(AppRoute.Hear)
             Doorway.FOCUS -> go(AppRoute.Focus)
             Doorway.REPLAY -> go(AppRoute.Replay)
+            Doorway.DRIVE -> Driving.start()
             // The last song is only known once the player has been reached.
             Doorway.MOMENT -> withTimeoutOrNull(4_000) { snapshotFlow { playing }.filterNotNull().first() }?.let { Asides.keep(it, up) } ?: go(AppRoute.Moments)
         }

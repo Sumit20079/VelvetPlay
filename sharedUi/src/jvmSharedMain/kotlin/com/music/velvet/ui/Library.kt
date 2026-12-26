@@ -195,7 +195,7 @@ private class Hung(val item: ShelfItem, val round: Boolean, val pinned: Boolean)
 private fun Place(link: LibraryLink, modifier: Modifier, onClick: () -> Unit) {
     val tint = LocalTint.current
     Row(
-        modifier.tap(onClick = onClick).clip(RoundedCornerShape(26.dp)).background(tint.lift.copy(alpha = .6f)).height(74.dp).padding(horizontal = 12.dp),
+        modifier.tap(onClick = onClick).raised(RoundedCornerShape(26.dp), if (Style.worn == Shade.BLACK) Color.Transparent else tint.lift.copy(alpha = .6f)).height(74.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = .12f)), Alignment.Center) {
@@ -213,7 +213,7 @@ private fun Place(link: LibraryLink, modifier: Modifier, onClick: () -> Unit) {
 private fun Make(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     val tint = LocalTint.current
     Row(
-        modifier.tap(onClick = onClick).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = .1f)).height(52.dp).padding(horizontal = 12.dp),
+        modifier.tap(onClick = onClick).raised(RoundedCornerShape(22.dp), Color.White.copy(alpha = .1f)).height(52.dp).padding(horizontal = 12.dp),
         Arrangement.Center, Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(22.dp), tint.accent)

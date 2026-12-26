@@ -30,13 +30,32 @@ class ReplayYearModelTest {
     fun lateListeningIsANightOwl() {
         assertEquals(
             ListeningPersonality.NIGHT_OWL,
-            ReplayYear.personalityOf(hours(23 to 40L, 1 to 20L, 14 to 60L, 18 to 60L)),
+            ReplayYear.personalityOf(hours(23 to 60L, 1 to 20L, 14 to 50L, 18 to 50L)),
         )
     }
 
     @Test
     fun morningListeningIsAnEarlyRiser() {
         assertEquals(ListeningPersonality.EARLY_BIRD, ReplayYear.personalityOf(hours(7 to 50L, 15 to 50L, 19 to 40L)))
+    }
+
+    /** "You came alive around 8 PM, Daytime Drifter": most of it by day, but not the busiest hour. */
+    @Test
+    fun theLabelNeverContradictsTheHourAboveIt() {
+        assertEquals(ListeningPersonality.ALL_DAY, ReplayYear.personalityOf(hours(11 to 20L, 12 to 25L, 15 to 12L, 16 to 15L, 19 to 13L, 20 to 29L)))
+        val stretch = mapOf(
+            ListeningPersonality.NIGHT_OWL to listOf(22, 23, 0, 1, 2, 3),
+            ListeningPersonality.EARLY_BIRD to (5..9).toList(),
+            ListeningPersonality.GOLDEN_HOUR to (17..21).toList(),
+            ListeningPersonality.DAYTIME to (10..16).toList(),
+        )
+        val random = kotlin.random.Random(45)
+        repeat(2_000) {
+            val day = List(24) { if (random.nextInt(3) == 0) random.nextLong(1, 100) else 0L }
+            val label = ReplayYear.personalityOf(day) ?: return@repeat
+            val peak = day.indices.maxByOrNull { day[it] }!!
+            stretch[label]?.let { assertTrue("$label at $peak", peak in it) }
+        }
     }
 
     @Test

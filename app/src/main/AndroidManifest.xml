@@ -6,6 +6,8 @@
     <!-- Tells Wi-Fi from mobile data, so the matching quality ceiling applies. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Floating lyrics over other apps, and driving mode coming up by itself. Off until each is turned on. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Naming a song playing in the room. Asked for on that page, used only while it listens. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -76,6 +78,9 @@
     <!-- Android Auto's car-connection provider: whether the phone is in a car. See PlaybackService.inCar. -->
     <queries>
         <provider android:authorities="androidx.car.app.connection" />
+        <!-- Finding a song by singing it, and saying its name in driving mode. -->
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
 
     <application
@@ -243,6 +248,14 @@
                 <data android:scheme="http" />
                 <data android:scheme="https" />
                 <data android:host="youtu.be" />
+            </intent-filter>
+            <!-- A song somebody shared from Velvet Play: the button on its page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="sumit20079.github.io" android:pathPrefix="/VelvetPlay/song" />
+                <data android:scheme="https" android:host="sumit20079.github.io" android:pathPrefix="/VelvetPlay/round" />
             </intent-filter>
 
             <!-- Public Listen Together invites. autoVerify makes a tap open
@@ -686,6 +699,11 @@
         <receiver
             android:name="com.music.velvet.widgets.WidgetTaps"
             android:exported="false" />
+
+        <!-- Exported, as Bluetooth is a process of its own. Nobody but the system may send this. -->
+        <receiver android:name="com.music.velvet.Driving$Joined" android:exported="true">
+            <intent-filter><action android:name="android.bluetooth.device.action.ACL_CONNECTED" /></intent-filter>
+        </receiver>
 
         <!-- Opened by the launcher, which is another app. -->
         <activity

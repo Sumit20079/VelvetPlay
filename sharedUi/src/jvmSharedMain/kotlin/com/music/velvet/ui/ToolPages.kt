@@ -75,56 +75,6 @@ sealed interface Hearing {
     data class Found(val title: String, val artist: String, val art: String?) : Hearing
 }
 
-/** Names the song playing in the room. */
-@Composable
-fun HearPage(state: Hearing, contentPadding: PaddingValues, onListen: () -> Unit, onStop: () -> Unit, onPlay: (Hearing.Found) -> Unit) {
-    val tint = LocalTint.current
-    Column(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = PAGE_GUTTER), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(Res.string.hear_title), Modifier.fillMaxWidth().padding(top = 8.dp), Color.White, style = MaterialTheme.typography.displayMedium)
-        AnimatedContent(state, Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center, label = "hearing") { now ->
-            Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                if (now is Hearing.Found) {
-                    Cover(now.art, 1080, Modifier.size(260.dp), RoundedCornerShape(44.dp))
-                    Text(now.title, Modifier.padding(top = 20.dp), Color.White, style = MaterialTheme.typography.headlineLarge.roomFor(now.title), textAlign = TextAlign.Center, maxLines = 2)
-                    Text(now.artist, Modifier.padding(top = 2.dp), tint.accent, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2)
-                    Row(Modifier.padding(top = 22.dp), Arrangement.spacedBy(8.dp)) {
-                        WordBlock(Icons.Rounded.PlayArrow, stringResource(Res.string.hear_find), Modifier.weight(1f), tint.accent, tint.deep) { onPlay(now) }
-                        BlockButton(Icons.Rounded.Refresh, stringResource(Res.string.hear_again), onListen)
-                    }
-                } else {
-                    val busy = now == Hearing.Listening || now == Hearing.Thinking
-                    val beat = rememberInfiniteTransition(label = "hearing")
-                    val pulse = beat.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart), label = "pulse")
-                    Box(Modifier.size(300.dp), Alignment.Center) {
-                        if (busy) for (i in 0..2) Box(
-                            Modifier.size(190.dp).graphicsLayer { val p = (pulse.value + i / 3f) % 1f; scaleX = 1f + p * .6f; scaleY = scaleX; alpha = (1f - p) * .4f }
-                                .clip(RoundedCornerShape(66.dp)).background(tint.accent),
-                        )
-                        BlockButton(
-                            if (busy) Icons.Rounded.GraphicEq else Icons.Rounded.Mic, stringResource(Res.string.hear_title), if (busy) onStop else onListen,
-                            Modifier.size(190.dp), tint.accent, tint.deep, 84.dp, RoundedCornerShape(66.dp),
-                        )
-                    }
-                    Text(
-                        stringResource(
-                            when (now) {
-                                Hearing.Listening -> Res.string.hear_listening
-                                Hearing.Thinking -> Res.string.hear_thinking
-                                Hearing.Nothing -> Res.string.hear_nothing
-                                Hearing.Offline -> Res.string.hear_offline
-                                Hearing.Deaf -> Res.string.hear_mic
-                                else -> Res.string.hear_idle
-                            },
-                        ),
-                        Modifier.padding(horizontal = 24.dp), Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        Text(stringResource(Res.string.hear_note), Modifier.padding(bottom = 18.dp), Color.White.copy(alpha = .5f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-    }
-}
-
 /** Music for a set time. [left] is null while nothing is running. */
 @Composable
 fun FocusPage(

@@ -705,6 +705,7 @@ internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: 
     }.getOrNull() ?: return
     val left = right - LOGO_W
     val top = baseline - LOGO_H
+    if (com.music.velvet.Logo.draw(canvas, right - LOGO_H * 1.5f, baseline + LOGO_H * .25f, LOGO_H * 1.5f)) return
     logo.setTint(0xE6FFFFFF.toInt())
     logo.setBounds(left.toInt(), top.toInt(), (left + LOGO_W).toInt(), (top + LOGO_H).toInt())
     logo.draw(canvas)

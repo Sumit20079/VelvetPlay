@@ -1,5 +1,20 @@
 package com.music.bitchord.ui.screens
 
+import com.music.velvet.BestMix
+import com.music.velvet.MonthStory
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.QuestionMark
+import androidx.compose.material.icons.rounded.WaterDrop
+import com.music.velvet.DataMeter
+import com.music.velvet.ui.sizeText
+import androidx.compose.material.icons.rounded.DataUsage
+import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material.icons.rounded.BugReport
+import com.music.velvet.Private
+import com.music.velvet.SpeakerGuard
+import com.music.velvet.Floating
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Widgets
 import android.Manifest
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -536,6 +551,11 @@ fun SettingsScreen(
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
                     )
                 }
+                val dataTitle = stringResource(R.string.data_used)
+                row(dataTitle, "mobile data", "limit", "mb", "usage") {
+                    val days by DataMeter.days.collectAsStateWithLifecycle()
+                    SettingsRow(Icons.Rounded.DataUsage, dataTitle, value = remember(days) { sizeText(DataMeter.today()) }, onClick = { onOpen(AppRoute.Data) })
+                }
                 // These two are also in full under Playback, which is what a search finds.
                 if (!searching) {
                     row(null) { SettingsRow(SfIcons.GraphicEq, stringResource(R.string.equalizer), onClick = onEqualizer) }
@@ -548,12 +568,29 @@ fun SettingsScreen(
                 }
             }
 
+            SearchableSettingsGroup(search, header = stringResource(R.string.listening)) { listeningRows(onOpen) }
+
+            SearchableSettingsGroup(search, header = stringResource(R.string.play_around)) {
+                val bestTitle = stringResource(R.string.best_mix)
+                row(bestTitle, "chorus", "hook", "replayed") { SettingsRow(Icons.Rounded.Star, bestTitle, stringResource(R.string.best_mix_detail), onClick = BestMix::show) }
+                val guessTitle = stringResource(R.string.guess)
+                row(guessTitle, "game", "quiz", "friend") { SettingsRow(Icons.Rounded.QuestionMark, guessTitle, stringResource(R.string.guess_detail), onClick = { onOpen(AppRoute.Guess()) }) }
+                val monthTitle = stringResource(R.string.month_story)
+                row(monthTitle, "replay", "december", "share") { SettingsRow(Icons.Rounded.AutoAwesome, monthTitle, stringResource(R.string.month_story_detail), onClick = MonthStory::show) }
+                val skyTitle = stringResource(R.string.sky)
+                row(skyTitle, "weather", "city", "storm", "summer") { SettingsRow(Icons.Rounded.WaterDrop, skyTitle, stringResource(R.string.sky_detail), onClick = { onOpen(AppRoute.Sky) }) }
+            }
+
             SearchableSettingsGroup(search, header = stringResource(R.string.offline)) {
                 val autoSaveTitle = stringResource(R.string.auto_save_songs)
                 row(autoSaveTitle, "offline", "download", "top songs", "wifi", "mobile data") {
                     val kept by AutoSave.count.collectAsStateWithLifecycle()
                     SettingsRow(Icons.Rounded.DownloadDone, autoSaveTitle, value = if (kept == 0) stringResource(R.string.off) else "$kept", onClick = { onOpen(AppRoute.AutoSave) })
                 }
+                val tripTitle = stringResource(R.string.trip_pack)
+                row(tripTitle, "travel", "journey", "train", "no internet") { SettingsRow(Icons.Rounded.Luggage, tripTitle, stringResource(R.string.trip_pack_detail), onClick = { onOpen(AppRoute.Trip) }) }
+                val cleanTitle = stringResource(R.string.clean_downloads)
+                row(cleanTitle, "storage", "space", "free up", "delete") { SettingsRow(Icons.Rounded.DeleteSweep, cleanTitle, stringResource(R.string.clean_downloads_detail), onClick = { onOpen(AppRoute.Clean) }) }
                 if (!searching) row(null) {
                     SettingsRow(SfIcons.Download, stringResource(R.string.download_quality), value = downloadQuality.localizedLabel(), onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_QUALITY) })
                 }
@@ -598,6 +635,8 @@ fun SettingsScreen(
                 }
                 val updatesTitle = stringResource(R.string.app_updates)
                 row(updatesTitle, "version", "new", "github") { UpdatesRow(updatesTitle, onUpdate) }
+                val reportTitle = stringResource(R.string.report)
+                row(reportTitle, "bug", "help", "broken", "feedback") { SettingsRow(Icons.Rounded.BugReport, reportTitle, onClick = { onOpen(AppRoute.Report) }) }
                 if (!searching) row(null) {
                     SettingRow(
                         stringResource(R.string.advanced), Icons.Rounded.Tune, stringResource(R.string.advanced_detail),
@@ -2358,6 +2397,41 @@ private class SettingsGroupScope(
  * slider, say — re-ran it alone, filling a list nothing redrew, and the row
  * only came or went whenever something else recomposed the screen.
  */
+/** Inline for the reason [SearchableSettingsGroup] is: a row that comes with the one above it. */
+@Composable
+private inline fun SettingsGroupScope.listeningRows(noinline onOpen: (AppRoute) -> Unit) {
+    val context = LocalContext.current
+    val privateTitle = stringResource(R.string.private_mode)
+    row(privateTitle, "incognito", "history", "hide", "secret") {
+        val on by Private.on.collectAsStateWithLifecycle()
+        SettingRow(privateTitle, Icons.Rounded.VisibilityOff, stringResource(R.string.private_mode_detail), checked = on, onCheck = Private::set)
+    }
+    val guardTitle = stringResource(R.string.speaker_guard)
+    row(guardTitle, "earphones", "headphones", "loud", "class") {
+        val on by SpeakerGuard.on.collectAsStateWithLifecycle()
+        SettingRow(guardTitle, Icons.Rounded.VolumeOff, stringResource(R.string.speaker_guard_detail), checked = on, onCheck = SpeakerGuard::set)
+    }
+    val floatTitle = stringResource(R.string.floating)
+    val floating by Floating.on.collectAsStateWithLifecycle()
+    row(floatTitle, "words", "overlay", "bubble") {
+        SettingRow(floatTitle, Icons.Rounded.Lyrics, stringResource(R.string.floating_detail), checked = floating, onCheck = Floating::set)
+    }
+    if (floating) {
+        val overTitle = stringResource(R.string.floating_over)
+        row(overTitle, "overlay") {
+            val over by Floating.over.collectAsStateWithLifecycle()
+            var allowed by remember { mutableStateOf(Floating.allowed(context)) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { allowed = Floating.allowed(context) }
+            SettingRow(
+                overTitle, detail = stringResource(R.string.floating_over_detail).takeIf { !allowed }, checked = over && allowed,
+                onCheck = { Floating.setOver(it); if (it && !allowed) Floating.askAllowance(context) },
+            )
+        }
+    }
+    val driveTitle = stringResource(R.string.driving)
+    row(driveTitle, "car", "bluetooth", "big buttons") { SettingsRow(Icons.Rounded.DirectionsCar, driveTitle, onClick = { onOpen(AppRoute.Drive) }) }
+}
+
 @Composable
 private inline fun SearchableSettingsGroup(
     search: SettingsSearch,

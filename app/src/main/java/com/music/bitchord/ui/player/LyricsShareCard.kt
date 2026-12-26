@@ -255,7 +255,9 @@ private fun layoutStory(
         val brand = type.body(30f, 0x99FFFFFF.toInt(), bold = true)
         val mark = runCatching { ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null) }.getOrNull()
         var brandX = textX
-        if (mark != null) {
+        if (com.music.velvet.Logo.draw(canvas, brandX, baseline + 5f, 32f)) {
+            brandX += 42f
+        } else if (mark != null) {
             val markH = 22f
             val markW = markH * mark.intrinsicWidth / mark.intrinsicHeight.coerceAtLeast(1)
             mark.setTint(0x99FFFFFF.toInt())

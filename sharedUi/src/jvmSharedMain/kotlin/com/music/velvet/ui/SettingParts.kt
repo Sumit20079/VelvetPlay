@@ -59,7 +59,7 @@ fun SettingBlock(name: String? = null, note: String? = null, above: Dp = 14.dp, 
     } else {
         Spacer(Modifier.height(above))
     }
-    Column(Modifier.padding(horizontal = PAGE_GUTTER).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = .065f)).padding(vertical = 6.dp), content = content)
+    Column(Modifier.padding(horizontal = PAGE_GUTTER).fillMaxWidth().raised(RoundedCornerShape(30.dp), Color.White.copy(alpha = .065f)).padding(vertical = 6.dp), content = content)
     if (note != null) {
         Text(note, Modifier.padding(start = PAGE_GUTTER + 6.dp, end = PAGE_GUTTER + 6.dp, top = 9.dp), Color.White.copy(alpha = .55f), style = MaterialTheme.typography.bodyMedium)
     }

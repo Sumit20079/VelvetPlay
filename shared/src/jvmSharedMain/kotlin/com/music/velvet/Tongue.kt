@@ -25,6 +25,12 @@ enum class Tongue(val label: String, private val script: IntRange? = null, priva
     SPANISH("Spanish", null, "el", "mi", "te", "amor", "corazon", "corazón", "quiero", "contigo", "noche", "vida", "bebé", "reggaeton", "una", "los", "las"),
     ENGLISH("English");
 
+    /** How a phone's speech typing names it. */
+    val tag: String get() = when (this) {
+        BENGALI -> "bn-IN"; HINDI -> "hi-IN"; PUNJABI -> "pa-Guru-IN"; TAMIL -> "ta-IN"; TELUGU -> "te-IN"; MALAYALAM -> "ml-IN"; MARATHI -> "mr-IN"
+        KOREAN -> "ko-KR"; JAPANESE -> "ja-JP"; ARABIC -> "ar-SA"; SPANISH -> "es-ES"; ENGLISH -> "en-IN"
+    }
+
     companion object {
         fun of(title: String, credit: String = ""): Tongue {
             // Marathi is written in the same letters as Hindi: only a word can tell them apart.

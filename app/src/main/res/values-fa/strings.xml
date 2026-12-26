@@ -1372,7 +1372,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">که برابر است با</string>
     <string name="replay_year_minutes_days_value">%1$s روز</string>
-    <string name="replay_year_minutes_hours_value">%1$s ساعت</string>
     <string name="replay_year_minutes_days_end">موسیقی.</string>
     <string name="replay_year_busiest_start">پرشنودترین روز شما</string>
     <string name="replay_year_busiest_minutes">%1$s دقیقه موسیقی در یک روز</string>

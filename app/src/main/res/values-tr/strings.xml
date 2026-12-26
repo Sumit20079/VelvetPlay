@@ -1568,7 +1568,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Bu</string>
     <string name="replay_year_minutes_days_value">%1$s gün</string>
-    <string name="replay_year_minutes_hours_value">%1$s saat</string>
     <string name="replay_year_minutes_days_end">müzik demek.</string>
     <string name="replay_year_busiest_start">En yoğun günün</string>
     <string name="replay_year_busiest_minutes">Bir günde %1$s dakika müzik</string>

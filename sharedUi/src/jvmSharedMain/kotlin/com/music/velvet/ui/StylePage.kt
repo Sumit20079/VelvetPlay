@@ -1,5 +1,6 @@
 package com.music.velvet.ui
 
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import com.music.bitchord.sharedui.resources.look_print
 import com.music.bitchord.sharedui.resources.look_quiet
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +60,8 @@ fun StylePage(
     onMovingCovers: (Boolean) -> Unit,
     movingOnMobile: Boolean,
     onMovingOnMobile: (Boolean) -> Unit,
+    onDark: () -> Unit,
+    onLogo: () -> Unit,
     /** Null where the platform has no icons to choose from. */
     icons: (@Composable () -> Unit)? = null,
 ) {
@@ -87,8 +91,7 @@ fun StylePage(
                 val on = letters == Style.lettering
                 val ink = if (on) tint.deep else Color.White
                 Column(
-                    Modifier.weight(1f).tap { haptics.play(Haptic.Select); Style.wear(letters) }.clip(RoundedCornerShape(24.dp))
-                        .background(if (on) tint.accent else Color.White.copy(alpha = .08f)).padding(vertical = 12.dp),
+                    Modifier.weight(1f).tap { haptics.play(Haptic.Select); Style.wear(letters) }.raised(RoundedCornerShape(24.dp), if (on) tint.accent else Color.White.copy(alpha = .08f)).padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text("Aa", color = ink, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = face(letters), fontWeight = FontWeight.W800))
@@ -117,6 +120,7 @@ fun StylePage(
         }
 
         SettingBlock(above = 28.dp) {
+            SettingRow(stringResource(Res.string.dark_title), Icons.Rounded.DarkMode, value = stringResource(Style.shade.label), onClick = onDark)
             SettingRow(stringResource(Res.string.style_moving), Icons.Rounded.Animation, stringResource(Res.string.style_moving_detail), checked = movingCovers, onCheck = onMovingCovers)
             if (movingCovers) SettingRow(stringResource(Res.string.style_moving_mobile), checked = movingOnMobile, onCheck = onMovingOnMobile)
         }
@@ -124,6 +128,7 @@ fun StylePage(
         if (icons != null) {
             Section(Res.string.style_icon)
             icons()
+            SettingBlock { SettingRow(stringResource(Res.string.logo_title), Icons.Rounded.AddPhotoAlternate, stringResource(Res.string.logo_own), onClick = onLogo) }
         }
         Spacer(Modifier.height(24.dp))
     }

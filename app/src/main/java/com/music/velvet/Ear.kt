@@ -11,11 +11,13 @@ import androidx.core.content.ContextCompat
 import com.music.bitchord.data.Http
 import com.music.velvet.ui.Hearing
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.currentCoroutineContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -38,37 +40,42 @@ object Ear {
 
     /** Listens until the song is known or there is nothing more to try. Stop collecting to stop listening. */
     @SuppressLint("MissingPermission")
-    fun listen(context: Context): Flow<Hearing> = flow {
-        if (!allowed(context)) return@flow emit(Hearing.Deaf)
+    fun listen(context: Context): Flow<Hearing> = channelFlow {
+        if (!allowed(context)) { send(Hearing.Deaf); return@channelFlow }
         val rate = Fingerprint.RATE
         val room = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val mic = AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(room, rate))
-        if (mic.state != AudioRecord.STATE_INITIALIZED) { mic.release(); return@flow emit(Hearing.Deaf) }
+        // Not plain MIC: phones clean that up for calls, which takes the music out as if it were noise.
+        val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(room, rate * 4))
+        if (mic.state != AudioRecord.STATE_INITIALIZED) { mic.release(); send(Hearing.Deaf); return@channelFlow }
         val sound = ShortArray(rate * ASK_AT.last())
-        var have = 0
+        val have = MutableStateFlow(0)
         var offline = false
         try {
             mic.startRecording()
-            emit(Hearing.Listening)
-            for (seconds in ASK_AT) {
-                while (have < seconds * rate) {
-                    currentCoroutineContext().ensureActive()
-                    val got = mic.read(sound, have, minOf(rate / 10, seconds * rate - have))
-                    if (got <= 0) return@flow emit(Hearing.Nothing)
-                    have += got
+            send(Hearing.Listening)
+            // Heard on its own, so that nothing is missed while a question is out: a gap in the middle makes a tune unknowable.
+            val hearing = launch {
+                while (isActive && have.value < sound.size) {
+                    val got = mic.read(sound, have.value, minOf(rate / 10, sound.size - have.value))
+                    if (got <= 0) { have.value = -1; break }
+                    have.value += got
                 }
-                if (seconds == ASK_AT.last()) { mic.stop(); emit(Hearing.Thinking) }
-                val print = Fingerprint(sound.copyOf(have))
+            }
+            for (seconds in ASK_AT) {
+                val now = have.first { it < 0 || it >= seconds * rate }
+                if (now < 0) { send(Hearing.Nothing); return@channelFlow }
+                if (seconds == ASK_AT.last()) send(Hearing.Thinking)
+                val print = Fingerprint(sound.copyOf(now))
                 // A quiet room: nothing worth asking about yet.
                 if (print.peaks.sumOf { it.size } < 12) continue
                 try {
                     offline = false
-                    ask(print)?.let { return@flow emit(it) }
+                    ask(print)?.let { hearing.cancel(); send(it); return@channelFlow }
                 } catch (e: IOException) {
                     offline = true
                 }
             }
-            emit(if (offline) Hearing.Offline else Hearing.Nothing)
+            send(if (offline) Hearing.Offline else Hearing.Nothing)
         } finally {
             runCatching { mic.stop() }
             mic.release()

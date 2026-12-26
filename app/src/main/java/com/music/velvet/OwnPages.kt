@@ -70,8 +70,7 @@ import com.music.velvet.ui.AutoSavePage
 import com.music.velvet.ui.Cutting
 import com.music.velvet.ui.FocusPage
 import com.music.velvet.ui.Guess
-import com.music.velvet.ui.HearPage
-import com.music.velvet.ui.Hearing
+import com.music.velvet.ui.DarkPage
 import com.music.velvet.ui.IconChoice
 import com.music.velvet.ui.MatchPage
 import com.music.velvet.ui.QuickStart
@@ -109,19 +108,22 @@ class OwnHost(
     val takeOut: suspend (browseId: String, songs: List<Song>) -> Boolean,
 )
 
-/** Whether [route] is one of the pages drawn here. */
-fun isOwn(route: AppRoute?): Boolean = when (route) {
-    AppRoute.Style, AppRoute.Taste, AppRoute.Match, AppRoute.Hear, AppRoute.Focus, AppRoute.AutoSave, AppRoute.Moments, AppRoute.Widgets, is AppRoute.Ringtone, is AppRoute.Tidy -> true
-    else -> false
-}
-
 @Composable
-fun OwnPage(route: AppRoute, host: OwnHost, contentPadding: PaddingValues) {
+fun OwnPage(route: AppRoute.Own, host: OwnHost, contentPadding: PaddingValues) {
     when (route) {
         AppRoute.Style -> StyleHost(host, contentPadding)
         AppRoute.Taste -> TasteHost(host, contentPadding)
         AppRoute.Match -> MatchHost(host, contentPadding)
         AppRoute.Hear -> HearHost(host, contentPadding)
+        AppRoute.Dark -> DarkPage(contentPadding)
+        AppRoute.Logo -> LogoHost(contentPadding)
+        AppRoute.Drive -> DriveSetupHost(contentPadding)
+        AppRoute.Trip -> TripHost(host, contentPadding)
+        AppRoute.Data -> DataHost(contentPadding)
+        AppRoute.Clean -> CleanHost(contentPadding)
+        AppRoute.Report -> ReportHost(contentPadding)
+        is AppRoute.Guess -> GuessHost(route.round, host, contentPadding)
+        AppRoute.Sky -> SkyHost(host, contentPadding)
         AppRoute.Focus -> FocusHost(host, contentPadding)
         AppRoute.AutoSave -> AutoSaveHost(contentPadding)
         AppRoute.Widgets -> WidgetsPage(contentPadding)
@@ -131,7 +133,6 @@ fun OwnPage(route: AppRoute, host: OwnHost, contentPadding: PaddingValues) {
         }
         is AppRoute.Ringtone -> RingtoneHost(route.song, host, contentPadding)
         is AppRoute.Tidy -> TidyHost(route, host, contentPadding)
-        else -> Unit
     }
 }
 
@@ -142,7 +143,7 @@ private fun StyleHost(host: OwnHost, contentPadding: PaddingValues) {
     val moving by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val onMobile by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     var icon by remember { mutableStateOf(AppIcon.current(context)) }
-    StylePage(host.song, contentPadding, moving, AppSettings::setAnimatedCanvas, onMobile, AppSettings::setCanvasOverCellular) {
+    StylePage(host.song, contentPadding, moving, AppSettings::setAnimatedCanvas, onMobile, AppSettings::setCanvasOverCellular, { host.go(AppRoute.Dark) }, { host.go(AppRoute.Logo) }) {
         FlowRow(Modifier.padding(horizontal = PAGE_GUTTER), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(14.dp), maxItemsInEachRow = 4) {
             for (choice in AppIcon.entries) {
                 val picture = remember(choice) { context.getDrawable(choice.iconRes)!!.toBitmap(192, 192).asImageBitmap() }
@@ -203,25 +204,6 @@ private fun StartHost(onDone: () -> Unit) {
             }.value
         },
     ) { tongues, artists -> Taste.start(tongues, artists); onDone() }
-}
-
-@Composable
-private fun HearHost(host: OwnHost, contentPadding: PaddingValues) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<Hearing>(Hearing.Idle) }
-    var job by remember { mutableStateOf<Job?>(null) }
-    fun listen() {
-        job?.cancel()
-        // Or it would only hear itself.
-        host.pause()
-        job = scope.launch { delay(250); Ear.listen(context).collect { state = it } }
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given -> if (given) listen() else state = Hearing.Deaf }
-    fun start() = if (Ear.allowed(context)) listen() else ask.launch(Manifest.permission.RECORD_AUDIO)
-    // It was opened to listen.
-    LaunchedEffect(Unit) { if (Ear.allowed(context)) listen() }
-    HearPage(state, contentPadding, ::start, { job?.cancel(); state = Hearing.Idle }) { host.playFound("${it.title} ${it.artist}") }
 }
 
 @Composable

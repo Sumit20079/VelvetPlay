@@ -1,5 +1,40 @@
 package com.music.velvet
 
+import com.music.velvet.ui.WhyDrawer
+import com.music.velvet.ui.Month
+import com.music.velvet.ui.MONTH_CARDS
+import com.music.velvet.ui.MonthPage
+import com.music.velvet.ui.Asked
+import com.music.velvet.ui.GuessPage
+import com.music.velvet.ui.GuessDone
+import com.music.velvet.ui.GuessWait
+import com.music.velvet.ui.BestPage
+import com.music.velvet.ui.BestWait
+import com.music.velvet.ui.SkyCard
+import com.music.velvet.ui.SkyPage
+import com.music.velvet.ui.TripPage
+import com.music.velvet.ui.DataPage
+import com.music.velvet.ui.CleanPage
+import com.music.velvet.ui.ReportPage
+import com.music.velvet.ui.ShareDrawer
+import com.music.velvet.ui.PasteCard
+import com.music.velvet.ui.Bag
+import com.music.velvet.ui.DriveKey
+import com.music.velvet.ui.DrivePage
+import com.music.velvet.ui.DriveSetup
+import com.music.velvet.ui.Car
+import com.music.velvet.ui.SpeakerDrawer
+import com.music.velvet.ui.FloatingWords
+import com.music.velvet.ui.raised
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.music.velvet.ui.HearBy
+import com.music.velvet.ui.Sung
+import com.music.velvet.ui.Shade
+import com.music.velvet.ui.Style
+import com.music.velvet.ui.DarkPage
+import com.music.velvet.ui.LogoPage
+import com.music.velvet.ui.Crop
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import com.music.bitchord.data.model.KeyedMix
 import com.music.velvet.ui.Radio
 import androidx.compose.foundation.layout.size
@@ -152,7 +187,7 @@ class ShotTest {
     @Test fun artist() = shot("artist", h = 1700) { PageShot(artist = true) }
     @Test fun menu() = shot("menu") { MenuShot() }
 
-    @Test fun style() = shot("style", h = 1830) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { StylePage(SONGS[1], PaddingValues(top = 80.dp), true, {}, false, {}) } } }
+    @Test fun style() = shot("style", h = 1830) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { StylePage(SONGS[1], PaddingValues(top = 80.dp), true, {}, false, {}, {}, {}) } } }
     @Test fun taste() = shot("taste", h = 1830) {
         Themed(SONGS[4]) {
             Taste.open(null) {}
@@ -174,7 +209,82 @@ class ShotTest {
 
     private fun page(name: String, song: Int, h: Int = 915, content: @Composable (PaddingValues) -> Unit) =
         shot(name, h = h, frames = 30) { Themed(SONGS[song]) { Box(Modifier.fillMaxSize().velvetPage()) { content(PaddingValues(top = 80.dp, bottom = 20.dp)) } } }
-    @Test fun hear() { page("hear", 2) { HearPage(Hearing.Listening, it, {}, {}) {} }; page("hear-found", 4) { HearPage(Hearing.Found(SONGS[4].title, SONGS[4].artist, SONGS[4].thumbnailUrl), it, {}, {}) {} } }
+    @Test fun hear() {
+        @Composable fun ask(by: HearBy, heard: Hearing, sung: Sung, pad: PaddingValues) = HearPage(by, {}, heard, {}, {}, {}, sung, Tongue.ENGLISH, {}, {}, {}, {}, {}, pad)
+        page("hear", 2) { ask(HearBy.PLAY, Hearing.Listening, Sung.Idle, it) }
+        page("hear-found", 4) { ask(HearBy.PLAY, Hearing.Found(SONGS[4].title, SONGS[4].artist, SONGS[4].thumbnailUrl), Sung.Idle, it) }
+        page("sing", 3) { ask(HearBy.SING, Hearing.Idle, Sung.Listening("and the city left"), it) }
+        page("sing-found", 3) { ask(HearBy.SING, Hearing.Idle, Sung.Heard("and the city left its lights on", SONGS.take(5)), it) }
+        page("hum", 3) { ask(HearBy.HUM, Hearing.Idle, Sung.Idle, it) }
+    }
+    @Test fun dark() {
+        for (shade in Shade.entries) {
+            Style.wear(shade)
+            page("dark-${shade.name.lowercase()}", 0) { DarkPage(it) }
+            shot("dark-home-${shade.name.lowercase()}") { HomeShot() }
+            if (shade == Shade.BLACK) { shot("dark-player") { PlayerShot(Pane.COVER) }; shot("dark-library") { LibraryShot() }; page("dark-settings", 0) { StylePage(SONGS[1], it, true, {}, false, {}, {}, {}) {} } }
+        }
+        Style.wear(Shade.COVER)
+    }
+    @Test fun drive() {
+        @Composable fun drive(hearing: String? = null) = Themed(SONGS[3]) { DrivePage(SONGS[3].title, SONGS[3].artist, SONGS[3].thumbnailUrl, true, { .46f }, "9:41", listOf(DriveKey.SAY, DriveKey.LIKED, DriveKey.SAVED), false, hearing, true, {}, {}, {}, {}) {} }
+        shot("drive") { drive() }
+        shot("drive-hearing") { drive("play something by") }
+        shot("drive-wide", w = 915, h = 412) { drive() }
+        page("drive-setup", 3, 1100) { DriveSetup(true, {}, Car("a", "My car"), null, {}, {}, {}, true, {}, true, {}, true, {}, listOf(DriveKey.SAY, DriveKey.LIKED, DriveKey.SAVED), {}, it) {} }
+    }
+    @Test fun listening() {
+        shot("guard") { PlayerShot(Pane.COVER, 4); Themed(SONGS[4]) { SpeakerDrawer(true, true, {}, {}, {}, {}) } }
+        shot("private") { HomeShot(private = true) }
+        Intros.open(null) {}
+        repeat(3) { Intros.began("a"); Intros.jumped("a", 2_000, 42_000); Intros.settled() }
+        shot("skip-offer") { PlayerShot(Pane.COVER, 0) }
+        Intros.accept(Intros.offer.value!!)
+        shot("skip-on") { PlayerShot(Pane.COVER, 0) }
+        shot("skip-offer-minimal") { PlayerShot(null, 0, Look.MINIMAL) }
+        Intros.open(null) {}
+        shot("floating", h = 300) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage().padding(16.dp)) { FloatingWords("and the city left its lights on", "like it was waiting", SONGS[1].thumbnailUrl, Modifier.raised(RoundedCornerShape(38.dp), Color.White.copy(alpha = .2f)), {}, {}) } } }
+    }
+    @Test fun useful() {
+        page("trip", 3, 1000) { TripPage(200, {}, setOf(Packing.LIKED, Packing.NEW), {}, Tongue.BENGALI, true, {}, false, {}, List(58) { i -> SONGS[i % 8].copy(durationText = "3:28") }, 386_000_000, null, it, {}, {}, {}) }
+        page("trip-packed", 2, 1150) { TripPage(200, {}, setOf(Packing.LIKED), {}, Tongue.BENGALI, true, {}, false, {}, null, 0, Bag(21, 58, false), it, {}, {}, {}) }
+        val today = java.time.LocalDate.of(2026, 12, 25)
+        page("data", 1, 1000) { DataPage(listOf(140, 212, 96, 304, 180, 122, 84).mapIndexed { i, mb -> today.minusDays(6L - i) to mb * 1_000_000L }, 300, {}, true, {}, false, it) }
+        page("data-none", 5, 1000) { DataPage(List(7) { i -> today.minusDays(6L - i) to if (i == 6) 420_000L else 0L }, 0, {}, false, {}, false, it) }
+        val now = System.currentTimeMillis()
+        val stale = listOf("Summer drive", "Exam nights", "Soft mornings", "Bird songs", "Monsoon mix", "Small Hours").mapIndexed { i, name -> Stale("$i", name, SONGS[i].thumbnailUrl, 460_000_000L - i * 60_000_000L, if (i == 3) null else now - (90L + i * 20) * 86_400_000L, listOf("$i"), true) }
+        page("clean", 6) { CleanPage(stale, setOf("0", "1", "2", "3"), {}, it) {} }
+        page("clean-none", 6) { CleanPage(emptyList(), emptySet(), {}, it) {} }
+        val shot = org.jetbrains.skia.Image.makeFromEncoded(File("/tmp/covers/neon.png").readBytes()).toComposeImageBitmap()
+        page("report", 3, 1000) { ReportPage("My Replay says 1 hours of music, but I listened for 114 minutes.", {}, shot, {}, {}, "Velvet Play 2.2", "OnePlus CPH2613", "15", it, {}, {}) }
+        shot("share") { PlayerShot(Pane.COVER, 1); Themed(SONGS[1]) { ShareDrawer(SONGS[1], 92_000, {}, { _, _ -> }, { _, _ -> }) } }
+        shot("paste") { HomeShot(); Themed(SONGS[2]) { Box(Modifier.fillMaxSize().padding(bottom = 150.dp), Alignment.BottomCenter) { PasteCard(true, {}, {}, {}) } } }
+    }
+    @Test fun `fun`() {
+        val why = listOf(Reason(Reason.Kind.LOVES, "Riverline", 41, cover("sun")), Reason(Reason.Kind.AFTER, "Paper Boats", art = cover("boat")), Reason(Reason.Kind.NEVER, art = cover("mono")))
+        shot("why") { PlayerShot(Pane.COVER, 3); Themed(SONGS[3]) { WhyDrawer(SONGS[3], why, {}, {}, {}, {}) } }
+        val month = Month(java.time.YearMonth.of(2026, 12), 51_600_000, listOf(34, 52, 28, 46, 70, 100, 82).map { it * 60_000L }, SONGS.mapIndexed { i, s -> s to 31 - i * 3 }, listOf("Mitali Sen" to cover("rain"), "Riverline" to cover("sun"), "Small Hours" to cover("neon"), "Isolde Marr" to cover("peaks")), listOf(SONGS[4], SONGS[5], SONGS[6]), 23)
+        for (i in 0 until MONTH_CARDS) shot("month-$i") { Themed(SONGS[4]) { MonthPage(month, i, {}, {}) } }
+        val q = Question(SONGS[0], listOf(SONGS[0], SONGS[5], SONGS[7], SONGS[2]))
+        page("guess", 0) { GuessPage(q, 4, 10, 30, Asked.Playing, it, {}, {}) {} }
+        page("guess-wrong", 0) { GuessPage(q, 4, 10, 30, Asked.Answered(SONGS[7]), it, {}, {}) {} }
+        page("guess-done", 0, 1000) { GuessDone(8, 10, true, listOf(SONGS[5], SONGS[7]), null, it, {}, {}, {}) }
+        page("guess-friend", 0, 1000) { GuessDone(7, 10, false, listOf(SONGS[5]), Round(emptyList(), 8, "Rahul"), it, {}, {}, {}) }
+        page("guess-few", 0) { GuessWait(true, it) }
+        page("guess-lost", 0) { GuessWait(true, it, true) }
+        shot("best") { Themed(SONGS[2]) { BestPage(SONGS[2], 7, 20, true, { 117_000L }, 222_000, 92_000L..148_000L, List(100) { i -> if (i in 40..66) .9f - .1f * (i % 3) else .25f + .15f * (i % 4) }, SONGS[1], {}, {}, {}, {}, {}) } }
+        shot("home-sky") { HomeShot(sky = SkyCard(Sky.RAIN, "Kolkata", SONGS), month = "December") }
+        page("best-wait", 2) { BestWait(5, false, it) }
+        val sky = SkyCard(Sky.RAIN, "Kolkata", SONGS)
+        page("sky", 1) { SkyPage(true, {}, "Kolkata", false, false, {}, setOf(Sky.RAIN, Sky.STORM, Sky.HOT), {}, sky, it) {} }
+        page("sky-off", 1) { SkyPage(false, {}, null, false, false, {}, Sky.entries.toSet(), {}, null, it) {} }
+        page("sky-type", 1) { SkyPage(true, {}, null, true, false, {}, Sky.entries.toSet(), {}, null, it) {} }
+    }
+    @Test fun logo() {
+        val photo = org.jetbrains.skia.Image.makeFromEncoded(File("/tmp/covers/neon.png").readBytes()).toComposeImageBitmap()
+        page("logo", 5, 1150) { LogoPage(photo, Crop(1.3f, .05f, 0f), {}, "My music", {}, true, {}, false, it, {}, {}) }
+        page("logo-empty", 5) { LogoPage(null, Crop(), {}, "Velvet Play", {}, false, {}, false, it, {}, {}) }
+    }
     @Test fun focus() { page("focus", 3) { FocusPage(45, {}, false, {}, null, 50, it, {}, {}) }; page("focus-on", 5) { FocusPage(45, {}, false, {}, 1_694_000, 50, it, {}, {}) } }
     @Test fun ringtone() = page("ringtone", 7) { RingtonePage(SONGS[7], 222_000, 62_000, {}, 30, {}, Cutting.READY, false, it, {}, {}) }
     @Test fun autoSave() = page("autosave", 0) { AutoSavePage(50, {}, false, {}, 38, it) {} }
@@ -310,7 +420,7 @@ private fun row(title: String, vararg at: Int, layout: ShelfLayout = ShelfLayout
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeShot() = Themed(SONGS[1]) {
+private fun HomeShot(private: Boolean = false, sky: SkyCard? = null, month: String? = null) = Themed(SONGS[1]) {
     Box(Modifier.fillMaxSize().velvetPage()) {
         Home(
             state = UiState.Success(
@@ -333,7 +443,7 @@ private fun HomeShot() = Themed(SONGS[1]) {
                 TopPick(TopPickKind.PERSONAL_STATION),
             ),
             listenerName = "Sumit", onTopPickClick = { _, _ -> }, onTopPickLongPress = {}, onMoodClick = { _, _ -> }, onMoodsShowAll = {},
-            newToYou = "New to you", radioLabel = "Radio", onRadio = {}, chips = listOf("Energize", "Workout", "Relax").map { HomeChip(it, it) }, onChipSelect = {},
+            newToYou = "New to you", radioLabel = "Radio", onRadio = {}, chips = listOf("Energize", "Workout", "Relax").map { HomeChip(it, it) }, onChipSelect = {}, onPrivateOff = {}.takeIf { private }, sky = sky, month = month,
         )
         ShotDock(0)
     }
@@ -434,7 +544,7 @@ private fun SearchShot(query: String) = Themed(SONGS[2]) {
 
 @Composable
 private fun BoxScope.ShotDock(selected: Int) = Dock(
-    tabs = listOf(DockTab(0, "Home", Icons.Rounded.Home), DockTab(3, "Library", Icons.Rounded.LibraryMusic), DockTab(4, "Search", Icons.Rounded.Search)),
+    tabs = listOf(DockTab(0, "Home", Icons.Rounded.Home), DockTab(4, "Search", Icons.Rounded.Search), DockTab(3, "Library", Icons.Rounded.LibraryMusic)),
     selected = selected, onSelect = {}, onReselect = {}, song = SONGS[1], isPlaying = true, isLoading = false, progress = { .32f },
     onPlayPause = {}, onExpand = {}, modifier = Modifier.align(Alignment.BottomCenter),
 )

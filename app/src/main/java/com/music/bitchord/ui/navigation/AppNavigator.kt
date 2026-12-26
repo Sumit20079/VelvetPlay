@@ -30,17 +30,27 @@ sealed interface AppRoute {
     data object Spotify : AppRoute
     data object Downloads : AppRoute
 
-    // Drawn by com.music.velvet.OwnPage.
-    data object Style : AppRoute
-    data object Taste : AppRoute
-    data object Match : AppRoute
-    data object Hear : AppRoute
-    data object Focus : AppRoute
-    data object AutoSave : AppRoute
-    data object Moments : AppRoute
-    data object Widgets : AppRoute
-    data class Ringtone(val song: Song) : AppRoute
-    data class Tidy(val browseId: String, val title: String) : AppRoute
+    /** Drawn by com.music.velvet.OwnPage, each with its own name in large on it. */
+    sealed interface Own : AppRoute
+    data object Style : Own
+    data object Taste : Own
+    data object Match : Own
+    data object Hear : Own
+    data object Focus : Own
+    data object AutoSave : Own
+    data object Moments : Own
+    data object Widgets : Own
+    data class Ringtone(val song: Song) : Own
+    data class Tidy(val browseId: String, val title: String) : Own
+    data object Dark : Own
+    data object Logo : Own
+    data object Drive : Own
+    data object Trip : Own
+    data object Data : Own
+    data object Clean : Own
+    data object Report : Own
+    data class Guess(val round: com.music.velvet.Round? = null) : Own
+    data object Sky : Own
 
     /** Settings → Backup and Restore → Google Drive backup. */
     data object DriveBackup : AppRoute

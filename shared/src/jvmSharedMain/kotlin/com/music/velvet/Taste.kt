@@ -32,6 +32,8 @@ object Taste {
         val moods: Map<Mood, Int> = emptyMap(),
         val neverSongs: List<Track> = emptyList(),
         val neverArtists: List<Artist> = emptyList(),
+        /** By [key] of their name: liked well enough, but not to be used to find other songs by. */
+        val quiet: Set<String> = emptySet(),
         /** Whether the first questions were answered, or waved away. */
         val asked: Boolean = false,
     )
@@ -52,7 +54,12 @@ object Taste {
         save(json.encodeToString(Said.serializer(), _said.value))
     }
 
-    fun vote(artist: Artist, vote: Int) = change { it.copy(artists = it.artists + (key(artist.name) to artist.copy(vote = vote))) }
+    fun vote(artist: Artist, vote: Int) = change { it.copy(artists = it.artists + (key(artist.name) to artist.copy(vote = vote)), quiet = if (vote == MORE) it.quiet - key(artist.name) else it.quiet) }
+
+    /** Stops [name]'s songs being what others are found by. Theirs still play. */
+    fun quiet(name: String) = change { it.copy(quiet = it.quiet + key(name), artists = it.artists.mapValues { (k, a) -> if (k == key(name) && a.vote == MORE) a.copy(vote = 0) else a }) }
+    /** Whether [credit]'s songs may be used to find others. */
+    fun leads(credit: String): Boolean { val quiet = _said.value.quiet; return quiet.isEmpty() || names(credit).none { it in quiet } }
     fun vote(tongue: Tongue, vote: Int) = change { it.copy(tongues = it.tongues + (tongue to vote)) }
     fun vote(mood: Mood, vote: Int) = change { it.copy(moods = it.moods + (mood to vote)) }
 

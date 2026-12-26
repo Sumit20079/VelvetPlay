@@ -99,7 +99,7 @@ fun Dock(
             .clip(shape)
             .then(
                 if (haze == null) {
-                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                    Modifier.background(if (Style.worn == Shade.BLACK) Color.Black else MaterialTheme.colorScheme.surfaceVariant)
                 } else {
                     Modifier.hazeEffect(
                         haze,
@@ -209,7 +209,7 @@ private fun NowBar(
                 }
             } else {
                 Box(
-                    Modifier.size(width = 60.dp, height = 46.dp).tap(onClick = onPlayPause).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = .12f)),
+                    Modifier.size(width = 60.dp, height = 46.dp).tap(onClick = onPlayPause).raised(RoundedCornerShape(22.dp), Color.White.copy(alpha = .12f)),
                     Alignment.Center,
                 ) { PlayGlyph(isPlaying, stringResource(if (isPlaying) Res.string.pause else Res.string.play), Modifier.size(28.dp), Color.White) }
             }

@@ -137,6 +137,9 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
         fade(next, if (muted) 0f else 1f, FADE_IN_MS)
     }
 
+    /** Waits for the clip last asked for to be heard. False if it isn't in time. */
+    suspend fun heard(withinMs: Long = 12_000): Boolean = kotlinx.coroutines.withTimeoutOrNull(withinMs) { while (!decks[live].player.isPlaying) { if (decks[live].player.playerError != null) return@withTimeoutOrNull false; delay(40) }; true } ?: false
+
     /** A finger is on the card, or the share sheet is up: everything holds. */
     fun hold(holding: Boolean) {
         if (held == holding) return

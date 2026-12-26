@@ -172,21 +172,23 @@ class ReplayYear(val data: ReplayYearData) {
          *
          * A label only when a stretch of the day clearly leads: a third of the
          * listening after ten at night, or before ten in the morning, and so
-         * on. Anything more even than that is all day. Null with nothing heard.
+         * on. And only when the busiest hour is part of that stretch: the card
+         * prints that hour right above the label, and "8 PM" over "Daytime
+         * Drifter" contradicts itself even when both are true. Anything else is
+         * all day. Null with nothing heard.
          */
         fun personalityOf(hours: List<Long>): ListeningPersonality? {
             val total = hours.sum().toDouble()
             if (total <= 0) return null
-            fun share(range: IntRange) = range.sumOf { hours.getOrElse(it) { 0L } } / total
-            val night = share(22..23) + share(0..3)
-            val morning = share(5..9)
-            val evening = share(17..21)
-            val daytime = share(10..16)
+            // The first of equals, as ReplaySummary.peakHour picks it.
+            val peak = hours.indices.maxByOrNull { hours[it] }
+            fun leads(stretch: List<Int>, least: Double) =
+                peak in stretch && stretch.sumOf { hours.getOrElse(it) { 0L } } / total >= least
             return when {
-                night >= 0.30 -> ListeningPersonality.NIGHT_OWL
-                morning >= 0.30 -> ListeningPersonality.EARLY_BIRD
-                evening >= 0.40 -> ListeningPersonality.GOLDEN_HOUR
-                daytime >= 0.50 -> ListeningPersonality.DAYTIME
+                leads(listOf(22, 23, 0, 1, 2, 3), 0.30) -> ListeningPersonality.NIGHT_OWL
+                leads((5..9).toList(), 0.30) -> ListeningPersonality.EARLY_BIRD
+                leads((17..21).toList(), 0.40) -> ListeningPersonality.GOLDEN_HOUR
+                leads((10..16).toList(), 0.50) -> ListeningPersonality.DAYTIME
                 else -> ListeningPersonality.ALL_DAY
             }
         }

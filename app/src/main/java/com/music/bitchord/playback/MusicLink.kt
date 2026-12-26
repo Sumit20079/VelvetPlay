@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** What an intent from outside the app turned out to be asking for. */
 sealed interface LinkRequest {
     /** A song, by video id — `watch?v=`, a `youtu.be` short link, a Short. */
-    data class Track(val videoId: String) : LinkRequest
+    data class Track(val videoId: String, /** Where in it to start. */ val fromMs: Long = 0L) : LinkRequest
 
     /** An album, playlist or artist page, by browse id. */
     data class Page(val browseId: String) : LinkRequest
@@ -25,6 +25,9 @@ sealed interface LinkRequest {
      * show you.
      */
     data class Search(val query: String, val play: Boolean) : LinkRequest
+
+    /** A round of Guess the song that somebody sent. */
+    data class Guess(val round: com.music.velvet.Round) : LinkRequest
 
     /** "Play music", with nothing said about what. */
     data object Resume : LinkRequest
@@ -67,6 +70,9 @@ object MusicLink {
 
     /** The outstanding request, or null. Cleared by [handled]. */
     val pending: StateFlow<LinkRequest?> = _pending.asStateFlow()
+
+    /** A request made inside the app. */
+    fun ask(request: LinkRequest) { _pending.value = request }
 
     /** Reads an incoming intent, and reports whether it carried a request. */
     fun consume(intent: Intent?): Boolean {
@@ -119,8 +125,18 @@ object MusicLink {
     fun parse(uri: Uri): LinkRequest? {
         val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
         val segments = uri.pathSegments.orEmpty()
+        // A song's page on Velvet Play's own site, which says what it is after the #. See [com.music.velvet.Links].
+        if (host == "sumit20079.github.io" && segments.take(2) == listOf("VelvetPlay", "round")) {
+            val said = uri.encodedFragment?.let { Uri.parse("velvet://round?$it") } ?: uri
+            val ids = said.getQueryParameter("s").orEmpty().split('.').filter { it.length == 11 }.distinct().take(20)
+            return if (ids.size < 4) null else LinkRequest.Guess(com.music.velvet.Round(ids, said.getQueryParameter("p")?.toIntOrNull()?.coerceIn(0, ids.size), said.getQueryParameter("n").orEmpty().take(30)))
+        }
+        if (host == "sumit20079.github.io" && segments.take(2) == listOf("VelvetPlay", "song")) {
+            val said = uri.encodedFragment?.let { Uri.parse("velvet://song?$it") } ?: uri
+            return said.getQueryParameter("v")?.let(::track)?.from(said)
+        }
         if (host == "youtu.be") {
-            return segments.firstOrNull()?.let(::track)
+            return segments.firstOrNull()?.let(::track)?.from(uri)
         }
         if (host != "youtube.com" && host != "music.youtube.com" && host != "m.youtube.com") {
             return null
@@ -131,7 +147,7 @@ object MusicLink {
             // well. The video is what was tapped, so it wins; the list only
             // stands in when the link names no video at all, which is how YT
             // Music writes "play this album" links.
-            "watch" -> uri.getQueryParameter("v")?.let(::track) ?: playlist(list)
+            "watch" -> uri.getQueryParameter("v")?.let(::track)?.from(uri) ?: playlist(list)
             "playlist" -> playlist(list)
             // A Short and an embed are both a bare id in the path.
             "shorts", "embed", "v" -> segments.getOrNull(1)?.let(::track)
@@ -149,7 +165,11 @@ object MusicLink {
     }
 
     private fun track(videoId: String): LinkRequest.Track? =
-        videoId.trim().takeIf { it.isNotEmpty() }?.let(LinkRequest::Track)
+        videoId.trim().takeIf { it.isNotEmpty() }?.let { LinkRequest.Track(it) }
+
+    /** With the place in the song that [uri] names: `t=92`, or `t=92s`. */
+    private fun LinkRequest.Track.from(uri: Uri) =
+        copy(fromMs = (uri.getQueryParameter("t")?.removeSuffix("s")?.toLongOrNull() ?: 0L).coerceIn(0L, 24 * 3600L) * 1000)
 
     /**
      * A playlist id as the browse id its page is fetched under.

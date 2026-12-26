@@ -732,6 +732,7 @@ class PlaybackService : MediaLibraryService() {
             // would be a picker that had quietly broken the obvious behaviour.
             AudioRouting.forget()
             resumeAfterBluetoothAudioConnects(addedDevices)
+            if (com.music.velvet.SpeakerGuard.plugged(addedDevices)) mediaSession?.player?.play()
             requestOutputReconfiguration()
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
@@ -1275,6 +1276,8 @@ class PlaybackService : MediaLibraryService() {
                 audibleMediaId = exoPlayer.currentMediaItem?.mediaId
                 consecutiveErrorSkips = 0
             }
+            com.music.velvet.SpeakerGuard.sounding(isPlaying)
+            com.music.velvet.Floating.sounding(this@PlaybackService, isPlaying)
             if (isPlaying) registerCurrentPlay()
             // Nothing to read ahead for while paused, and a pause is often
             // the last thing that happens before the process goes idle.
@@ -1375,6 +1378,7 @@ class PlaybackService : MediaLibraryService() {
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                 invalidateQueueUndo()
                 lastSeekAt = SystemClock.elapsedRealtime()
+                if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) noticeIntro(exoPlayer.currentMediaItem?.mediaId, oldPosition.positionMs, newPosition.positionMs)
                 if (exoPlayer.isPlaying) pushDiscordPresence(exoPlayer)
                 updateLyricSubtitle()
                 // The watch extrapolates its progress ring from the last
@@ -2270,6 +2274,7 @@ class PlaybackService : MediaLibraryService() {
         observeScrobbling()
         observeDiscord()
         watchSleepTimer()
+        watchBestParts()
         val restored = if (PartyPersonalQueueStash.hasStash()) {
             val stashed = PartyPersonalQueueStash.load()
             PartyPersonalQueueStash.clear()
@@ -2432,6 +2437,7 @@ class PlaybackService : MediaLibraryService() {
         onUserIntent = { invalidateQueueUndo(); partySync?.onLocalIntent() },
         onQueueUndoRouteChanged = { queueUndoRouteRevision++; invalidateQueueUndo() },
         onManualPlaybackState = { playing -> manuallyPaused = !playing },
+        holdPlay = { !speakers.active && com.music.velvet.SpeakerGuard.holds(this) },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = speakers,
@@ -4835,7 +4841,17 @@ class PlaybackService : MediaLibraryService() {
     )
 
     private fun registerCurrentPlay() {
+        if (com.music.velvet.Private.on.value) return
         player?.currentMediaItem?.mediaId?.let(PlaybackTracker::onPlaying)
+    }
+
+    private var introJob: Job? = null
+
+    /** A jump near the start of a song, which counts once it has been left alone for a while. */
+    private fun noticeIntro(id: String?, from: Long, to: Long) {
+        com.music.velvet.Intros.jumped(id, from, to)
+        introJob?.cancel()
+        introJob = scope.launch { delay(12_000); com.music.velvet.Intros.settled() }
     }
 
     /**
@@ -4865,6 +4881,10 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         val exoPlayer = player ?: return
+        com.music.velvet.Intros.began(mediaItem?.mediaId)
+        com.music.velvet.BestMix.began(mediaItem?.mediaId)
+        val intro = com.music.velvet.BestMix.startOf(mediaItem?.mediaId) ?: com.music.velvet.Intros.startOf(mediaItem?.mediaId)
+        if (intro > 0 && !alreadyAudible && exoPlayer.currentPosition < 2_000 && !ListenTogether.state.value.inParty) exoPlayer.seekTo(intro)
         // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
         if (AppSettings.karaokeEnabled.value && karaokeSongId != null && mediaItem?.mediaId != karaokeSongId) {
             AppSettings.karaokeEnabled.value = false
@@ -4882,7 +4902,7 @@ class PlaybackService : MediaLibraryService() {
         AudioOutputStatus.onTrackTransition()
         // The entry this track is read from now counts as played — the only
         // kind the Cached songs folder lists. See [AudioCache.Origin].
-        mediaItem?.let { AudioCache.notePlayed(it.toSong(), it.localConfiguration?.uri) }
+        if (!com.music.velvet.Private.on.value) mediaItem?.let { AudioCache.notePlayed(it.toSong(), it.localConfiguration?.uri) }
         scheduleForeignCachePurge()
         mediaItem?.mediaId?.let { id ->
             resolveLocalBitrate(id, mediaItem)
@@ -8022,7 +8042,8 @@ class PlaybackService : MediaLibraryService() {
                 val player = this@PlaybackService.player
                 if (player != null && player.isPlaying) {
                     lastPositionSeconds = player.currentPosition / 1000
-                    player.currentMediaItem?.mediaId?.let {
+                    com.music.velvet.DataMeter.sample(this@PlaybackService)
+                    if (!com.music.velvet.Private.on.value) player.currentMediaItem?.mediaId?.let {
                         PlaybackTracker.onProgress(it, lastPositionSeconds)
                     }
                     // The device's own listening record — see [ListeningRecorder],
@@ -8086,6 +8107,23 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun pauseActiveForSleep() {
         sleepPauseTarget(mediaSession?.player, player)?.pause()
+    }
+
+    /** Moves on when the best part of a song is over, for as long as only best parts are wanted. */
+    private fun watchBestParts() {
+        scope.launch {
+            com.music.velvet.BestMix.parts.collectLatest { parts ->
+                while (parts.isNotEmpty() && isActive) {
+                    delay(200)
+                    val now = player ?: continue
+                    val part = com.music.velvet.BestMix.partOf(now.currentMediaItem?.mediaId) ?: continue
+                    if (!now.isPlaying) continue
+                    // Back to its beginning, by way of Previous: its beginning is where its part begins.
+                    if (now.currentPosition < minOf(1_200L, part.first - 1_500)) now.seekTo(part.first)
+                    else if (now.currentPosition >= part.last) if (now.hasNextMediaItem()) now.seekToNextMediaItem() else now.pause()
+                }
+            }
+        }
     }
 
     private fun watchSleepTimer() {
@@ -9573,6 +9611,7 @@ class PlaybackService : MediaLibraryService() {
         val lines = serviceLyrics?.takeIf { serviceLyricsFor == currentSong.videoId }
         val pos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
         Widgets.follow(this, lines, pos)
+        com.music.velvet.Floating.follow(this, currentSong, lines, pos)
         // Not while a car is connected. Each line is a fresh now-playing update, every
         // couple of seconds, and Android Auto redraws Now Playing and its queue on each
         // one: a driver scrolling the queue was thrown back to the top. Lyrics streaming
@@ -9653,6 +9692,7 @@ class PlaybackService : MediaLibraryService() {
         private val onUserIntent: () -> Unit,
         /** Reports whether playback was just started (true) or paused (false) by the user. */
         private val onManualPlaybackState: (Boolean) -> Unit = {},
+        private val holdPlay: () -> Boolean = { false },
         /** @see PartySync.shouldDeferPlay */
         private val deferPlayToParty: () -> Boolean,
         /** @see PartySync.onLockedTransport */
@@ -9987,7 +10027,17 @@ class PlaybackService : MediaLibraryService() {
             if (locked() && !ListenTogether.state.value.playback.isPlaying) onLockedRefusal()
         }
 
+        /** Not until they say whether it may be heard. The one who pressed took it for granted, and is told that it isn't playing. */
+        private fun held(): Boolean = (!super.getPlayWhenReady() && holdPlay()).also { held ->
+            if (held) {
+                listeners.forEach { it.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) }
+                val events = Player.Events(FlagSet.Builder().add(Player.EVENT_PLAY_WHEN_READY_CHANGED).build())
+                listeners.forEach { it.onEvents(this, events) }
+            }
+        }
+
         override fun play() {
+            if (held()) return
             // Locked, this plays only here — the party carries on untouched and
             // this device rejoins it wherever it has got to. See
             // [PartySync.onLockedTransport], which owns that catch-up.
@@ -10059,6 +10109,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
+            if (playWhenReady && held()) return
             if (lockedTransport(playWhenReady)) {
                 if (playWhenReady) explainLockedPlay()
                 return

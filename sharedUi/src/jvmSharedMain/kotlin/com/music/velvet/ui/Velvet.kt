@@ -1,5 +1,6 @@
 package com.music.velvet.ui
 
+import androidx.compose.foundation.border
 import coil3.PlatformContext
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -114,6 +116,18 @@ internal fun tintOf(colors: List<Color>): Tint {
     )
 }
 
+/** This tint in a [shade] of dark: the page gives up its colour, and the accent keeps it only if [colour] is wanted. */
+fun Tint.under(shade: Shade, colour: Boolean): Tint {
+    if (shade == Shade.COVER) return this
+    val ink = if (colour) accent else Color(0xFFECECEC)
+    return when (shade) {
+        Shade.BLACK -> Tint(Color.Black, Color.Black, Color(0xFF202020), ink)
+        Shade.MIDNIGHT -> Tint(Color(0xFF08090B), Color(0xFF0E1013), Color(0xFF24262B), ink)
+        Shade.CHARCOAL -> Tint(Color(0xFF121315), Color(0xFF1B1D20), Color(0xFF303338), ink)
+        else -> Tint(Color(0xFF1F2226), Color(0xFF2A2E34), Color(0xFF3D4249), ink)
+    }
+}
+
 private fun Color.chroma(): Float = max(red, max(green, blue)) - min(red, min(green, blue))
 
 private fun Color.hueSaturation(): Pair<Float, Float> {
@@ -134,15 +148,15 @@ private fun Color.hueSaturation(): Pair<Float, Float> {
 @Composable
 fun rememberTint(url: String?): Tint {
     // One colour chosen for everything: no cover is read at all.
-    Style.hue?.let { hue -> return remember(hue) { tintOf(listOf(Color.hsl(hue.toFloat(), .62f, .5f))) } }
+    Style.hue?.let { hue -> return remember(hue, Style.worn, Style.coverAccent) { tintOf(listOf(Color.hsl(hue.toFloat(), .62f, .5f))).under(Style.worn, Style.coverAccent) } }
     val context = LocalPlatformContext.current
-    // What is worn around this, until its own is read: the house colours at the top of the app.
-    val around = LocalTint.current
-    var tint by remember { mutableStateOf(cachedArtworkPalette(url)?.let { tintOf(it.colors) } ?: around) }
+    var own by remember { mutableStateOf(cachedArtworkPalette(url)?.let { tintOf(it.colors) }) }
     LaunchedEffect(url) {
-        tint = url?.let { artworkPalette(context, it) }?.let { tintOf(it.colors) } ?: around
+        own = url?.let { artworkPalette(context, it) }?.let { tintOf(it.colors) }
     }
-    return tint
+    // What is worn around this, until its own is read: the house colours at the top of the app.
+    val tint = own ?: LocalTint.current
+    return remember(tint, Style.worn, Style.coverAccent) { tint.under(Style.worn, Style.coverAccent) }
 }
 
 /** The same, for what is drawn outside of the app's own screens. */
@@ -154,7 +168,9 @@ suspend fun readTint(context: PlatformContext, url: String?): Tint {
 /** Material's colours in this tint, so every page of the app wears it, not only the ones drawn here. */
 fun Tint.colorScheme(): ColorScheme {
     val (h, s) = mid.hueSaturation()
-    fun grey(light: Float, sat: Float = .3f) = Color.hsl(h, min(s, sat), light)
+    // A page darker or lighter than a cover's own takes everything raised off it along.
+    val floor = (max(deep.red, max(deep.green, deep.blue)) + min(deep.red, min(deep.green, deep.blue))) / 2f - .065f
+    fun grey(light: Float, sat: Float = .3f) = Color.hsl(h, min(s, sat), if (light < .5f) (light + floor).coerceIn(0f, 1f) else light)
     return darkColorScheme(
         primary = accent,
         onPrimary = deep,
@@ -260,6 +276,9 @@ fun Modifier.melt(from: Float = .45f): Modifier = graphicsLayer { compositingStr
         )
     }
 
+/** Covers turned down for a dark room. */
+private val DUSK = ColorFilter.tint(Color(0xFF9A9A9A), BlendMode.Modulate)
+
 /** A cover, with the app's own soft corners. */
 @Composable
 fun Cover(url: String?, px: Int, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(20.dp)) {
@@ -267,6 +286,7 @@ fun Cover(url: String?, px: Int, modifier: Modifier = Modifier, shape: Shape = R
         model = url.artworkAt(px),
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        colorFilter = if (Style.dimCovers) DUSK else null,
         modifier = modifier.clip(shape).background(LocalTint.current.lift.copy(alpha = .55f)),
     )
 }
@@ -288,6 +308,12 @@ fun Modifier.tap(label: String? = null, enabled: Boolean = true, onClick: () -> 
     return press(source).clickable(source, null, enabled, label, Role.Button, onClick)
 }
 
+/** What stands off the page: a [fill], or on a black page only its outline, so that the pixels in it stay off. */
+@Composable
+fun Modifier.raised(shape: Shape, fill: Color): Modifier =
+    if (Style.worn == Shade.BLACK && fill.alpha < .3f) clip(shape).background(Color.Black.copy(alpha = .72f)).border(1.dp, Color.White.copy(alpha = .17f), shape)
+    else clip(shape).background(fill)
+
 /** An icon on a filled, soft-cornered block: the shape of every control in the app. */
 @Composable
 fun BlockButton(
@@ -305,8 +331,7 @@ fun BlockButton(
         modifier
             .tap(enabled = enabled, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else .35f }
-            .clip(shape)
-            .background(fill),
+            .raised(shape, fill),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, Modifier.size(iconSize), tint = ink) }
 }

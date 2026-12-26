@@ -1586,7 +1586,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Itu sama dengan</string>
     <string name="replay_year_minutes_days_value">%1$s hari</string>
-    <string name="replay_year_minutes_hours_value">%1$s jam</string>
     <string name="replay_year_minutes_days_end">musik.</string>
     <string name="replay_year_busiest_start">Hari tersibukmu adalah</string>
     <string name="replay_year_busiest_minutes">%1$s menit musik dalam sehari</string>

@@ -2137,7 +2137,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val played = runCatching { ListeningStats.heard() }.getOrDefault(emptyList())
         val known = YtMusicRepository.recentHistory().getOrNull().orEmpty() + played.map { it.song }
         val artists = guessFrom(played, saved).artists.map { it.first }
-            .filter { (Taste.said.value.artists[Taste.key(it.name)]?.vote ?: 0) >= 0 }.take(6).shuffled()
+            .filter { (Taste.said.value.artists[Taste.key(it.name)]?.vote ?: 0) >= 0 && Taste.leads(it.name) }.take(6).shuffled()
         val songs = played.sortedByDescending { it.plays }.map { it.song } + saved
         var seeds = artists.mapNotNull { artist ->
             songs.firstOrNull { Taste.key(artist.name) in Taste.names(it.artist) && it.localUri == null && it.videoId.length == 11 }?.let { artist.name to it }

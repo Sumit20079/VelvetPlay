@@ -1,5 +1,23 @@
 package com.music.bitchord
 
+import com.music.velvet.Weather
+import com.music.velvet.MonthStory
+import com.music.velvet.BestMix
+import com.music.velvet.SkyWatch
+import com.music.velvet.FunOver
+import com.music.velvet.OverHost
+import com.music.velvet.rememberMonthDue
+import com.music.velvet.ui.MenuRow
+import androidx.compose.material.icons.rounded.HelpOutline
+import kotlinx.coroutines.withTimeoutOrNull
+import com.music.velvet.PasteHere
+import com.music.velvet.Private
+import com.music.velvet.Floating
+import com.music.velvet.FloatingHere
+import com.music.velvet.Driving
+import com.music.velvet.DriveOver
+import com.music.velvet.DriveHost
+import com.music.velvet.GuardHere
 import com.music.velvet.widgets.News
 import com.music.velvet.widgets.Widgets
 import com.music.velvet.widgets.Doorman
@@ -18,7 +36,6 @@ import com.music.velvet.OwnPage
 import com.music.velvet.SearchTools
 import com.music.velvet.Taste
 import com.music.velvet.forgive
-import com.music.velvet.isOwn
 import com.music.velvet.neverAgain
 import com.music.velvet.ui.Radio
 import com.music.velvet.ui.MenuHeading
@@ -602,6 +619,9 @@ private fun BitChordApp(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
+    val driving by Driving.up.collectAsStateWithLifecycle()
+    val floatingLine by Floating.line.collectAsStateWithLifecycle()
+    val floatingGlass = floatingLine != null && isGlassSupported() && !reduceDynamicBlur
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
@@ -1710,6 +1730,16 @@ private fun BitChordApp(
         }
     }
 
+    /** Plays the first song a search finds, and more like it. */
+    val playFound: (String) -> Unit = { query ->
+        scope.launch {
+            val found = YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()?.firstNotNullOfOrNull { (it as? SearchResult.Track)?.song }
+            if (found == null) Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+            else playRadio(found, QueueSource(found.title, PlaybackSourceType.SEARCH))
+        }
+    }
+    val playAll: (List<Song>, String) -> Unit = { songs, title -> playFrom(songs, 0, QueueSource(title, PlaybackSourceType.QUEUE)) }
+
     /**
      * Starts the explicit station offered by every song overflow menu.
      *
@@ -2080,7 +2110,15 @@ private fun BitChordApp(
                         song,
                         QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId),
                     )
+                    if (request.fromMs > 0) withTimeoutOrNull(12_000) {
+                        while (session.currentMediaItem?.mediaId != song.videoId) delay(100)
+                        session.seekTo(request.fromMs)
+                    }
                 }
+            }
+            is LinkRequest.Guess -> {
+                dismissPlayer()
+                navigator.push(AppRoute.Guess(request.round))
             }
             is LinkRequest.Page -> {
                 dismissPlayer()
@@ -3040,6 +3078,8 @@ private fun BitChordApp(
                                 go = { way -> besideTab(selectedTab, way)?.let { selectedTab = it } },
                             )
                             .hazeSource(hazeState)
+                            // Recorded for the floating lyrics to bend, where the bars aren't having it done already.
+                            .then(if (floatingGlass && !(glassActive && glassSamplesBackdrop)) Modifier.layerBackdrop(appBackdrop) else Modifier)
                             .then(
                                 if (glassActive) {
                                     Modifier
@@ -3258,7 +3298,7 @@ private fun BitChordApp(
                                     onChosen = { navigator.pop() },
                                     contentPadding = listPadding,
                                 )
-                            } else if (pageRoute != null && isOwn(pageRoute)) {
+                            } else if (pageRoute is AppRoute.Own) {
                                 OwnPage(
                                     pageRoute,
                                     OwnHost(
@@ -3266,14 +3306,8 @@ private fun BitChordApp(
                                         name = ListenTogether.nickname().ifBlank { account?.name.orEmpty() },
                                         savedSongs = viewModel::savedSongs,
                                         go = navigator::push,
-                                        playFound = { query ->
-                                            scope.launch {
-                                                val found = YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()?.firstNotNullOfOrNull { (it as? SearchResult.Track)?.song }
-                                                if (found == null) Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
-                                                else playRadio(found, QueueSource(found.title, PlaybackSourceType.SEARCH))
-                                            }
-                                        },
-                                        playAll = { songs, title -> playFrom(songs, 0, QueueSource(title, PlaybackSourceType.QUEUE)) },
+                                        playFound = playFound,
+                                        playAll = playAll,
                                         play = { playRadio(it, QueueSource(it.title, PlaybackSourceType.QUEUE)) },
                                         pause = { controller?.pause() },
                                         takeOut = viewModel::takeOut,
@@ -3625,6 +3659,11 @@ private fun BitChordApp(
                                     onRadio = { selectedTab = TAB_RADIO },
                                     replayYear = replayYearBadge,
                                     layout = homeLayout,
+                                    sky = Weather.card.collectAsStateWithLifecycle().value,
+                                    onSky = { playAll(it.songs, context.getString(R.string.sky)) },
+                                    month = rememberMonthDue(),
+                                    onMonth = MonthStory::show,
+                                    onPrivateOff = { Private.set(false) }.takeIf { Private.on.collectAsStateWithLifecycle().value },
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
                                             onShelfLongPress(
@@ -3891,10 +3930,16 @@ private fun BitChordApp(
                                     signedIn = signedIn,
                                     state = libraryState,
                                     listState = libraryListState,
-                                    onItemClick = onLibraryItemClick,
+                                    onItemClick = { item ->
+                                        when (item.browseId) {
+                                            BEST_PLACE -> BestMix.show()
+                                            GUESS_PLACE -> navigator.push(AppRoute.Guess())
+                                            else -> onLibraryItemClick(item)
+                                        }
+                                    },
                                     // The account's own playlists get rename and delete on
                                     // top of what a saved album gets; an artist has no menu.
-                                    onItemLongPress = onBrowseLongPress,
+                                    onItemLongPress = { if (it.browseId != BEST_PLACE && it.browseId != GUESS_PLACE) onBrowseLongPress(it) },
                                     onNewPlaylist = { creatingPlaylist = true },
                                     onImportPlaylist = { showSpotifyImportDialog = true },
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
@@ -3923,7 +3968,13 @@ private fun BitChordApp(
                                         }
                                     },
                                     deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
-                                    ownItems = viewModel.smartPlaylists.collectAsStateWithLifecycle().value,
+                                    ownItems = viewModel.smartPlaylists.collectAsStateWithLifecycle().value.let { own ->
+                                        // Both are made of what has been played, as the playlists before them are.
+                                        if (own.isEmpty()) own else own + listOf(
+                                            ShelfItem(stringResource(R.string.best_mix), stringResource(R.string.best_mix_detail), null, null, BEST_PLACE),
+                                            ShelfItem(stringResource(R.string.guess), stringResource(R.string.guess_detail), null, null, GUESS_PLACE),
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -4023,8 +4074,7 @@ private fun BitChordApp(
                             AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                             AppRoute.Replay -> stringResource(R.string.replay)
                             // These carry their own names, large.
-                            AppRoute.Style, AppRoute.Taste, AppRoute.Match, AppRoute.Hear, AppRoute.Focus, AppRoute.AutoSave, AppRoute.Moments, AppRoute.Widgets,
-                            is AppRoute.Ringtone, is AppRoute.Tidy -> ""
+                            is AppRoute.Own -> ""
                             null -> when {
                                 detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                                 detail != null -> detail.title
@@ -4350,6 +4400,7 @@ private fun BitChordApp(
                             .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     ) {
                         QueueActionNoticeHost(queueNotice)
+                        PasteHere(!driving, addSongsToQueue)
                         // Radio is reached from Home, and moods from Search.
                         val place = when (selectedTab) {
                             TAB_RADIO -> TAB_HOME
@@ -4360,8 +4411,8 @@ private fun BitChordApp(
                         Dock(
                             tabs = listOf(
                                 DockTab(TAB_HOME, homeLabel, Icons.Rounded.Home),
-                                DockTab(TAB_LIBRARY, libraryLabel, Icons.Rounded.LibraryMusic),
                                 DockTab(TAB_SEARCH, searchLabel, Icons.Rounded.Search),
+                                DockTab(TAB_LIBRARY, libraryLabel, Icons.Rounded.LibraryMusic),
                             ),
                             selected = place,
                             onSelect = onTabSelected,
@@ -4442,11 +4493,7 @@ private fun BitChordApp(
                 )
             } ?: heldSong
             val share: () -> Unit = {
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
-                }
-                context.startActivity(Intent.createChooser(sendIntent, song.title))
+                Asides.share(song, player.position.positionMs.takeIf { player.song?.videoId == song.videoId }, overPlayer = fromPlayer)
                 songActions = null
             }
             // Navigating has to take the player down with the sheet, or the
@@ -4592,9 +4639,13 @@ private fun BitChordApp(
             }
             SongActionsMenu(
                 song = song,
-                ownRow = if (!fromPlayer || fromQueue) null else {
+                ownRow = if (!fromPlayer && selectedTab == TAB_HOME && navigator.entries.isEmpty() && detailStack.isEmpty()) {
+                    { MenuRow(stringResource(R.string.why), Icons.Rounded.HelpOutline, { songActions = null; Asides.why(song.copy(playbackSourceType = PlaybackSourceType.HOME), null, overPlayer = false) }) }
+                } else if (!fromPlayer || fromQueue) null else {
                     {
                         PlayingBlocks(
+                            song, onDone = { songActions = null },
+                            onWhy = { Asides.why(song, player.queue.take(player.queueIndex + 1).lastOrNull { !it.fromAutoplay }.takeIf { song.fromAutoplay }, overPlayer = true) },
                             onMoment = { songActions = null; Asides.keep(song, overPlayer = true) },
                             onSound = { songActions = null; Asides.sound(overPlayer = true) },
                             onParty = { songActions = null; dismissPlayer(); navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether) },
@@ -4987,6 +5038,7 @@ private fun BitChordApp(
                     }
                     songMenu(songActions?.takeIf { menuFromPlayer })
                     Asides.Here(player = true)
+                    GuardHere { controller?.play() }
                 }
             }
         }
@@ -5050,6 +5102,7 @@ private fun BitChordApp(
         Isolated {
             // Drawn over everything, dock included. A player that is up draws its own, above.
             songMenu(songActions?.takeUnless { menuFromPlayer && playerRaised })
+            FloatingHere(!playerRaised) { showNowPlaying = true }
             Asides.Here(player = false)
             Doorman(player.song, showNowPlaying, navigator::push)
             // A player menu goes with the player: left up, it would carry on here,
@@ -5567,6 +5620,21 @@ private fun BitChordApp(
             )
         }
         if (onboardingComplete) FirstQuestions(viewModel::onTasteSaid)
+
+        LaunchedEffect(driving) { if (driving) showNowPlaying = false }
+        DriveOver(
+            DriveHost(
+                song = player.song, playing = player.isPlaying,
+                progress = { if (player.durationMs > 0) player.position.positionMs.toFloat() / player.durationMs else 0f },
+                liked = player.song?.let(likeStatusOf) == LikeStatus.LIKE,
+                onPlayPause = togglePlayPause, pause = { controller?.pause() }, resume = { controller?.play() },
+                onNext = { controller?.seekToNextMediaItem() }, onPrevious = { controller?.seekToPrevious() },
+                onLike = { player.song?.let(toggleLikeOf) }, playAll = playAll, playFound = playFound,
+            ),
+        )
+        SkyWatch()
+        FunOver(OverHost(player, controller, playAll, togglePlayPause))
+        if (!playerRaised) GuardHere { controller?.play() }
 
         // ---- Google sign-in (full screen WebView) ----
         webSession?.let { mode ->
@@ -6485,6 +6553,8 @@ private fun DressFrom(song: Song?) {
 private const val REPLAY_PLACE = "velvet:replay"
 private const val HISTORY_PLACE = "velvet:history"
 private const val MOMENTS_PLACE = "velvet:moments"
+private const val BEST_PLACE = "velvet:best"
+private const val GUESS_PLACE = "velvet:guess"
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1

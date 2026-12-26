@@ -451,6 +451,21 @@ object ListeningStats {
         }
     }
 
+    /** What [month] came to, or null if too little was played in it to say anything. */
+    suspend fun month(month: YearMonth): com.music.velvet.ui.Month? = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext null
+        flushAndAwait()
+        val merged = MergedBucket().apply { bucketsOf(month).forEach(::add) }
+        val summary = merged.toSummary(ReplayPeriod.THIS_YEAR, LocalDate.now())
+        if (summary.songs.size < 3 || summary.totalMs < 10 * 60_000L || summary.artists.isEmpty()) return@withContext null
+        val weekdays = LongArray(7)
+        merged.days.forEach { (day, ms) -> weekdays[LocalDate.parse(day).dayOfWeek.value - 1] += ms }
+        val before = HashSet<String>()
+        allMonths().filter { it < month }.forEach { old -> bucketsOf(old).forEach { b -> b.tracks.mapTo(before) { com.music.velvet.Taste.songKey(it.title, it.artist) } } }
+        val new = summary.songs.map { it.song }.filter { com.music.velvet.Taste.songKey(it.title, it.artist) !in before }
+        com.music.velvet.ui.Month(month, summary.totalMs, weekdays.toList(), summary.songs.take(5).map { it.song to it.plays }, summary.artists.take(5).map { it.title to it.artworkUrl }, new.take(3), new.size)
+    }
+
     /** The seven days up to [today], the oldest first in milliseconds, and who was played most in them. */
     class Week(val days: List<Long>, val artist: String?)
 

@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.theme
 
+import androidx.compose.ui.platform.LocalContext
+import com.music.velvet.DataMeter
+import androidx.compose.runtime.LaunchedEffect
+import com.music.velvet.ui.Style
+import kotlinx.coroutines.delay
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,6 +41,8 @@ val Vazirmatn = FontFamily(
 @Composable
 fun BitChordTheme(content: @Composable () -> Unit) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { while (true) { Style.clock(java.time.LocalTime.now().hour); DataMeter.sample(context); delay(20_000) } }
     val tint = rememberTint(NowCover.url)
     CompositionLocalProvider(LocalTint provides tint) {
         MaterialTheme(

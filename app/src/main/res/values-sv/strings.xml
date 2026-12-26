@@ -1475,7 +1475,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Det är</string>
     <string name="replay_year_minutes_days_value">%1$s dagar</string>
-    <string name="replay_year_minutes_hours_value">%1$s timmar</string>
     <string name="replay_year_minutes_days_end">musik.</string>
     <string name="replay_year_busiest_start">Din största dag var</string>
     <string name="replay_year_busiest_minutes">%1$s minuter musik på en dag</string>

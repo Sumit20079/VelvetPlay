@@ -1655,7 +1655,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">To</string>
     <string name="replay_year_minutes_days_value">%1$s dni</string>
-    <string name="replay_year_minutes_hours_value">%1$s godz.</string>
     <string name="replay_year_minutes_days_end">muzyki.</string>
     <string name="replay_year_busiest_start">Twój najbardziej muzyczny dzień to</string>
     <string name="replay_year_busiest_minutes">%1$s minut muzyki w jeden dzień</string>

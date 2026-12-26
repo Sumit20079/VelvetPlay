@@ -1584,7 +1584,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Eso son</string>
     <string name="replay_year_minutes_days_value">%1$s días</string>
-    <string name="replay_year_minutes_hours_value">%1$s horas</string>
     <string name="replay_year_minutes_days_end">de música.</string>
     <string name="replay_year_busiest_start">Tu día más intenso fue</string>
     <string name="replay_year_busiest_minutes">%1$s minutos de música en un día</string>

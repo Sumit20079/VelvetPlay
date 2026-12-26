@@ -1,5 +1,8 @@
 package com.music.velvet.ui
 
+import androidx.compose.material.icons.rounded.AutoAwesome
+import com.music.bitchord.sharedui.resources.mini
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.music.bitchord.data.model.artworkAt
 import com.music.velvet.Smart
 import androidx.compose.foundation.background
@@ -91,6 +94,9 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val RECENTS = "Recents"
 
+/** Room for a cover's name under it, where it stands apart from the page. */
+private val HERO_WORDS = 176.dp
+
 /** Space between one row of Home and the next. */
 private val ROW_GAP = 34.dp
 
@@ -136,6 +142,14 @@ fun Home(
     /** Null leaves the chips out. */
     onChipSelect: ((HomeChip?) -> Unit)? = null,
     layout: HomeLayout = HomeLayout.Default,
+    /** Set while nothing played is being remembered. */
+    onPrivateOff: (() -> Unit)? = null,
+    /** Songs for the weather, which lead the page while they fit it. */
+    sky: SkyCard? = null,
+    onSky: (SkyCard) -> Unit = {},
+    /** The month that can be looked back on, if one is ready. */
+    month: String? = null,
+    onMonth: () -> Unit = {},
 ) {
     val chipFeed = selectedChip != null
     val shelves = (state as? UiState.Success)?.data.orEmpty()
@@ -151,10 +165,14 @@ fun Home(
             if (!chipFeed) {
                 item(key = "hero") {
                     val picks = topPicks.takeIf { layout.isVisible(HomeLayout.TOP_PICKS) }
-                    Hero(
-                        cards = heroCards(picks, shelves, listenerName, onTopPickClick, onTopPickLongPress, onItemClick, onItemLongPress),
-                        waiting = state is UiState.Loading || topPicks == null,
-                    )
+                    Box {
+                        Hero(
+                            cards = listOfNotNull(sky?.takeIf { it.songs.isNotEmpty() }?.let { card -> HeroCard(null, card.now(), card.title(), card.songs.map { it.artist.substringBefore(",") }.distinct().take(3).joinToString(", "), card.songs.mapNotNull { it.thumbnailUrl }.distinct().take(3), { onSky(card) }, {}) }) +
+                                heroCards(picks, shelves, listenerName, onTopPickClick, onTopPickLongPress, onItemClick, onItemLongPress),
+                            waiting = state is UiState.Loading || topPicks == null,
+                        )
+                        if (onPrivateOff != null) PrivateStrip(Modifier.padding(start = 12.dp, end = 12.dp, top = contentPadding.calculateTopPadding()), onPrivateOff)
+                    }
                 }
             }
             item(key = "ways") {
@@ -165,6 +183,7 @@ fun Home(
                         Alignment.CenterVertically,
                     ) {
                         if (!chipFeed) Pill(radioLabel, icon = Icons.Rounded.Radio, onClick = onRadio)
+                        if (month != null && !chipFeed) Pill(stringResource(Res.string.mini, month), true, Icons.Rounded.AutoAwesome, onMonth)
                         replayYear?.takeUnless { chipFeed }?.let { ReplayYearButton(it, 30.dp) }
                         if (onChipSelect != null) chips.forEach { chip ->
                             val on = chip == selectedChip
@@ -312,12 +331,12 @@ private fun HeroPage(card: HeroCard) {
     val tint = LocalTint.current
     val art = card.images.firstOrNull()
     val spot = remember { Spot() }
+    // On a black page there is no colour for the cover to melt into: it stands on it as a card.
+    val apart = Style.worn == Shade.BLACK
+    val shape = if (apart) RoundedCornerShape(40.dp) else RectangleShape
     Box(Modifier.fillMaxSize().spot(spot).opens(card.opens, spot, 0.dp, art.artworkAt(1080)).longPressMenuClickable(card.onClick, card.onLongPress)) {
-        if (art == null) {
-            Glow(card.title, Modifier.fillMaxSize().melt(.4f))
-        } else {
-            Cover(art, 1080, Modifier.fillMaxSize().melt(.4f), RectangleShape)
-        }
+        val place = if (apart) Modifier.fillMaxSize().statusBarsPadding().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = HERO_WORDS) else Modifier.fillMaxSize().melt(.4f)
+        if (art == null) Glow(card.title, place.clip(shape)) else Cover(art, 1080, place, shape)
         Row(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 24.dp),
             verticalAlignment = Alignment.Bottom,
@@ -389,7 +408,7 @@ fun Pill(label: String, on: Boolean = false, icon: ImageVector? = null, onClick:
     val tint = LocalTint.current
     val ink = if (on) tint.deep else Color.White
     Row(
-        Modifier.tap(onClick = onClick).clip(RoundedCornerShape(18.dp)).background(if (on) tint.accent else Color.White.copy(alpha = .11f))
+        Modifier.tap(onClick = onClick).raised(RoundedCornerShape(18.dp), if (on) tint.accent else Color.White.copy(alpha = .11f))
             .height(44.dp).padding(horizontal = 17.dp),
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically,

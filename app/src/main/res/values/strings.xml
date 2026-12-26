@@ -1497,7 +1497,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">That’s</string>
     <string name="replay_year_minutes_days_value">%1$s days</string>
-    <string name="replay_year_minutes_hours_value">%1$s hours</string>
     <string name="replay_year_minutes_days_end">of music.</string>
     <string name="replay_year_busiest_start">Your biggest day was</string>
     <string name="replay_year_busiest_minutes">%1$s minutes of music in one day</string>
@@ -1718,4 +1717,51 @@
     <string translatable="false" name="your_taste_detail">What you get more of, less of, and never again</string>
     <string translatable="false" name="auto_save_songs">Save my top songs</string>
     <string translatable="false" name="advanced_detail">Everything else</string>
+    <string translatable="false" name="logo_failed">That picture didn\'t open. Try another one.</string>
+    <string translatable="false" name="logo_refused">Your home screen doesn\'t take logos like this one.</string>
+    <string translatable="false" name="logo_changed">Changed on your home screen</string>
+    <string translatable="false" name="guard_held">No earphones connected. Open Velvet Play to play out loud.</string>
+    <string translatable="false" name="float_close">Close the floating lyrics</string>
+    <string translatable="false" name="driving">Driving mode</string>
+    <string translatable="false" name="driving_tap">Your phone joined your car. Tap to open the big player.</string>
+    <string translatable="false" name="intro_back">Play its beginning again</string>
+    <string translatable="false" name="intro_back_detail">It starts at %1$s now, as you asked</string>
+    <string translatable="false" name="private_mode">Private mode</string>
+    <string translatable="false" name="private_mode_detail">Nothing you play is remembered while it\'s on</string>
+    <string translatable="false" name="speaker_guard">Speaker guard</string>
+    <string translatable="false" name="speaker_guard_detail">Asks before playing out loud when earphones aren\'t connected</string>
+    <string translatable="false" name="floating">Floating lyrics</string>
+    <string translatable="false" name="floating_detail">The line being sung, over any page</string>
+    <string translatable="false" name="floating_over">Over other apps too</string>
+    <string translatable="false" name="floating_over_detail">Needs Android to let Velvet Play appear over other apps</string>
+    <string translatable="false" name="listening">While you listen</string>
+    <string translatable="false" name="trip_pack">Trip pack</string>
+    <string translatable="false" name="trip_pack_detail">Songs for a journey with no signal</string>
+    <string translatable="false" name="trip_waits">Packing starts when you are on Wi-Fi</string>
+    <string translatable="false" name="trip_started">Packing your songs</string>
+    <string translatable="false" name="cleaned_size">Freed %1$s</string>
+    <string translatable="false" name="report">Report a problem</string>
+    <string translatable="false" name="report_picture">A link can\'t carry a picture. Add your screenshot on the GitHub page.</string>
+    <string translatable="false" name="report_copied">Copied</string>
+    <string translatable="false" name="link_copied">Link copied</string>
+    <string translatable="false" name="link_unknown">That link isn\'t a song or a playlist this app can open</string>
+    <string translatable="false" name="share_words">%1$s by %2$s\n%3$s</string>
+    <string translatable="false" name="data_used">Data used</string>
+    <string translatable="false" name="data_used_detail">What Velvet Play takes from your mobile data</string>
+    <string translatable="false" name="clean_downloads">Clean up downloads</string>
+    <string translatable="false" name="clean_downloads_detail">Finds saved songs you haven\'t played in months</string>
+    <string translatable="false" name="round_words">I got %1$d of %2$d in Guess the song. Can you beat me? Same songs: %3$s</string>
+    <string translatable="false" name="why_said_less">You\'ll get less like this</string>
+    <string translatable="false" name="why_said_stop">%1$s won\'t be used to pick songs any more</string>
+    <string translatable="false" name="why">Why this song?</string>
+    <string translatable="false" name="guess">Guess the song</string>
+    <string translatable="false" name="guess_detail">Three seconds of a song you know. Which one is it?</string>
+    <string translatable="false" name="best_mix">Best parts mix</string>
+    <string translatable="false" name="best_mix_detail">Only the part of each song that everyone replays</string>
+    <string translatable="false" name="sky">Rain songs</string>
+    <string translatable="false" name="sky_detail">Home can match the weather in your city</string>
+    <string translatable="false" name="month_story">Your month in five cards</string>
+    <string translatable="false" name="month_story_detail">What you played, ready to share</string>
+    <string translatable="false" name="play_around">Play around</string>
+    <string translatable="false" name="month_few">Play a few more songs this month first</string>
 </resources>

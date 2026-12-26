@@ -1611,7 +1611,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">यानी</string>
     <string name="replay_year_minutes_days_value">%1$s दिन</string>
-    <string name="replay_year_minutes_hours_value">%1$s घंटे</string>
     <string name="replay_year_minutes_days_end">संगीत।</string>
     <string name="replay_year_busiest_start">आपका सबसे बड़ा दिन था</string>
     <string name="replay_year_busiest_minutes">एक दिन में %1$s मिनट संगीत</string>

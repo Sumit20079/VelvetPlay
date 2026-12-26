@@ -1613,7 +1613,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Soit</string>
     <string name="replay_year_minutes_days_value">%1$s jours</string>
-    <string name="replay_year_minutes_hours_value">%1$s heures</string>
     <string name="replay_year_minutes_days_end">de musique.</string>
     <string name="replay_year_busiest_start">Votre plus grosse journée a été le</string>
     <string name="replay_year_busiest_minutes">%1$s minutes de musique en une journée</string>

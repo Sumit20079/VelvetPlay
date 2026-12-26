@@ -254,6 +254,7 @@ internal fun Player(
         PlayButton(isPlaying, isLoading, Modifier.size(size), CircleShape, lerp(LocalTint.current.accent, Color.White, .4f)) { haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume); onPlayPause() }
     }
     val title: @Composable () -> Unit = title@{
+        SkipOffer(song)
         if (clean) return@title CleanTitle(look, song, canLike, likeStatus, onToggleLike, onOpenArtist) { play(82.dp) }
         Title(song, canLike, likeStatus, onToggleLike, onOpenArtist, look, sideways)
         if (look != Look.MINIMAL) LyricLineNow(song, lyrics, lyricsUnavailable, position, isPlaying, durationMs) { toggle(Pane.LYRICS) }
@@ -605,7 +606,7 @@ internal fun Seek(
     val time: @Composable (String, TextAlign) -> Unit = { text, align ->
         Text(text, Modifier.width(50.dp), Color.White.copy(alpha = if (inline || plainTimes) .62f else .8f), style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = align)
     }
-    val bar: @Composable (Modifier) -> Unit = { room ->
+    val bar: @Composable (Modifier) -> Unit = { room -> Box(room, Alignment.Center) {
         ThinSlider(
             value = shown,
             onValueChange = {
@@ -622,9 +623,10 @@ internal fun Seek(
             activeHeight = 20.dp,
             activeColor = tint.accent,
             inactiveColor = Color.White.copy(alpha = .17f),
-            modifier = room,
+            modifier = Modifier.fillMaxWidth(),
         )
-    }
+        if (!scrub.scrubbing) SkippedPart(song, durationMs, Modifier.fillMaxWidth().height(thickness).clip(RoundedCornerShape(thickness / 2)))
+    } }
     if (inline) return Row(verticalAlignment = Alignment.CenterVertically) {
         time(formatTime((shown * durationMs).toLong()), TextAlign.Start)
         bar(Modifier.weight(1f))
@@ -693,7 +695,7 @@ internal fun Transport(
 @Composable
 private fun PlayButton(isPlaying: Boolean, isLoading: Boolean, modifier: Modifier, shape: Shape, fill: Color = LocalTint.current.accent, onClick: () -> Unit) {
     val tint = LocalTint.current
-    Box(modifier.tap(onClick = onClick).clip(shape).background(fill), Alignment.Center) {
+    Box(modifier.tap(onClick = onClick).raised(shape, fill), Alignment.Center) {
         if (isLoading) {
             CircularProgressIndicator(Modifier.size(32.dp), tint.deep, 4.dp)
         } else {
@@ -708,7 +710,7 @@ private fun PanePill(icon: ImageVector, label: String, on: Boolean, still: Color
     val fill by animateColorAsState(if (on) tint.accent else still, label = "pill")
     val ink by animateColorAsState(if (on) tint.deep else Color.White, label = "pill ink")
     Row(
-        modifier.tap(onClick = onClick).height(52.dp).clip(RoundedCornerShape(22.dp)).background(fill).padding(horizontal = 8.dp),
+        modifier.tap(onClick = onClick).height(52.dp).raised(RoundedCornerShape(22.dp), fill).padding(horizontal = 8.dp),
         Arrangement.Center,
         Alignment.CenterVertically,
     ) {

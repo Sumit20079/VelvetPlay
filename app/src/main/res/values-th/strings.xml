@@ -1592,7 +1592,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">เท่ากับ</string>
     <string name="replay_year_minutes_days_value">%1$s วัน</string>
-    <string name="replay_year_minutes_hours_value">%1$s ชั่วโมง</string>
     <string name="replay_year_minutes_days_end">ของเสียงเพลง</string>
     <string name="replay_year_busiest_start">วันที่คุณฟังมากที่สุดคือ</string>
     <string name="replay_year_busiest_minutes">ฟังเพลง %1$s นาทีในวันเดียว</string>

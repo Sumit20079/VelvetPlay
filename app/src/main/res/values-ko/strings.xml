@@ -1462,7 +1462,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">즉</string>
     <string name="replay_year_minutes_days_value">%1$s일</string>
-    <string name="replay_year_minutes_hours_value">%1$s시간</string>
     <string name="replay_year_minutes_days_end">분량의 음악입니다.</string>
     <string name="replay_year_busiest_start">가장 많이 들은 날은</string>
     <string name="replay_year_busiest_minutes">하루에 %1$s분의 음악</string>

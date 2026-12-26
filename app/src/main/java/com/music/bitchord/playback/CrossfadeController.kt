@@ -1524,7 +1524,8 @@ class CrossfadeController(
         fadeMs = fade
         fadeEndMs = endMs
         smartFadeActive = smart
-        incomingCueTimeMs = cueTimeMs.coerceAtLeast(0L)
+        // A beat-matched mix has chosen its own way in. A plain fade begins where the listener wants this song to.
+        incomingCueTimeMs = maxOf(cueTimeMs, if (plan == null) com.music.velvet.Intros.startOf(out.getMediaItemAt(nextIndex).mediaId) else 0L)
         incomingPlaybackRate = playbackRate
         outgoingPlaybackRate = outgoingRate
         rampSteps = if (beatMs > 0L) rampStepsFor(outgoingRate) else 0

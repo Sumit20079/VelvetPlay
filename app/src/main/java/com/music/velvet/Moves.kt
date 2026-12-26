@@ -7,15 +7,15 @@ import com.music.velvet.ui.pageSlide
 import com.music.velvet.ui.tabSlide
 
 /** The tabs by MainActivity's numbers, from left to right: Radio opens off Home, and Explore off Search. */
-private val ACROSS = listOf(0, 2, 3, 4, 1)
+private val ACROSS = listOf(0, 2, 4, 1, 3)
 
 /** The dock's own places. A swipe goes between these. */
-private val PLACES = listOf(0, 3, 4)
+private val PLACES = listOf(0, 4, 3)
 
 /** The tab a swipe leads to from [tab]: 1 is to the right, -1 to the left. */
 internal fun besideTab(tab: Int, way: Int): Int? = when (tab) {
-    2 -> if (way < 0) 0 else 3
-    1 -> if (way < 0) 4 else null
+    2 -> if (way < 0) 0 else 4
+    1 -> if (way < 0) 4 else 3
     else -> PLACES.getOrNull(PLACES.indexOf(tab) + way)
 }
 

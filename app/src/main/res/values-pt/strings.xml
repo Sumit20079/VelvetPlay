@@ -1617,7 +1617,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Isso dá</string>
     <string name="replay_year_minutes_days_value">%1$s dias</string>
-    <string name="replay_year_minutes_hours_value">%1$s horas</string>
     <string name="replay_year_minutes_days_end">de música.</string>
     <string name="replay_year_busiest_start">Seu maior dia foi</string>
     <string name="replay_year_busiest_minutes">%1$s minutos de música em um dia</string>

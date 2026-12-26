@@ -1055,7 +1055,7 @@ object AppSettings {
 
     /** The ceiling that applies to a stream started right now. */
     val effectiveAudioQuality: AudioQuality
-        get() = ceilingFor(
+        get() = if (com.music.velvet.DataMeter.eases()) AudioQuality.LOW else ceilingFor(
             wifi = audioQualityWifi.value,
             cellular = audioQualityCellular.value,
             metered = meteredConnection.value,
@@ -1118,6 +1118,15 @@ object AppSettings {
         com.music.velvet.Sound.open(note("velvet_sound")) { note("velvet_sound", it) }
         com.music.velvet.AutoSave.open()
         com.music.velvet.NewSongs.open()
+        com.music.velvet.Private.open()
+        com.music.velvet.SpeakerGuard.open()
+        com.music.velvet.Intros.open(note("velvet_intros")) { note("velvet_intros", it) }
+        com.music.velvet.Floating.open()
+        com.music.velvet.Driving.open()
+        com.music.velvet.DataMeter.open()
+        com.music.velvet.TripBag.open()
+        com.music.velvet.Weather.open()
+        com.music.velvet.MonthStory.open()
     }
 
     /**
@@ -1511,6 +1520,7 @@ object AppSettings {
             meteredConnection.value = runCatching {
                 if (manager.activeNetwork == null) null else manager.isActiveNetworkMetered
             }.getOrNull()
+            com.music.velvet.DataMeter.sample(context)
         }
         refresh()
         runCatching {

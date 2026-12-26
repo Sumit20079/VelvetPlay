@@ -1551,7 +1551,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Cioè</string>
     <string name="replay_year_minutes_days_value">%1$s giorni</string>
-    <string name="replay_year_minutes_hours_value">%1$s ore</string>
     <string name="replay_year_minutes_days_end">di musica.</string>
     <string name="replay_year_busiest_start">Il tuo giorno più intenso è stato</string>
     <string name="replay_year_busiest_minutes">%1$s minuti di musica in un giorno</string>

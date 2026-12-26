@@ -136,7 +136,7 @@ fun RowScope.MenuBlock(icon: ImageVector, label: String, on: Boolean = false, on
     val tint = LocalTint.current
     val ink = if (on) tint.deep else Color.White
     Column(
-        Modifier.weight(1f).tap(onClick = onClick).height(76.dp).clip(RoundedCornerShape(24.dp)).background(if (on) tint.accent else Color.White.copy(alpha = .1f)).padding(horizontal = 4.dp),
+        Modifier.weight(1f).tap(onClick = onClick).height(76.dp).raised(RoundedCornerShape(24.dp), if (on) tint.accent else Color.White.copy(alpha = .1f)).padding(horizontal = 4.dp),
         Arrangement.Center, Alignment.CenterHorizontally,
     ) {
         Icon(icon, null, Modifier.size(26.dp), ink)

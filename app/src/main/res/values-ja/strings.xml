@@ -1587,7 +1587,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">つまり</string>
     <string name="replay_year_minutes_days_value">%1$s日</string>
-    <string name="replay_year_minutes_hours_value">%1$s時間</string>
     <string name="replay_year_minutes_days_end">分の音楽です。</string>
     <string name="replay_year_busiest_start">いちばん聴いた日は</string>
     <string name="replay_year_busiest_minutes">1日で%1$s分の音楽</string>

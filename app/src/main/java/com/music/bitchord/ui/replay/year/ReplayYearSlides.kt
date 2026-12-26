@@ -359,18 +359,21 @@ private fun ColumnScope.Minutes(year: ReplayYear, accent: Color, confetti: List<
             )
             Text(
                 pluralStringResource(R.plurals.replay_year_minutes_word, summary.minutes.toInt().coerceAtLeast(0)),
-                style = huge(40.sp),
+                // Huge's tracking is for the figure; at this size it runs the letters together.
+                style = huge(40.sp).copy(letterSpacing = (-1).sp),
                 color = accent,
                 modifier = Modifier.enter(clock, reveal + 250),
             )
         }
     }
     Spacer(Modifier.weight(1f))
+    // Under an hour there is nothing to restate: the figure above already is the minutes.
+    if (summary.hours < 1) return
     val days = summary.minutes / 1_440.0
     val amount = if (days >= 1) {
         stringResource(R.string.replay_year_minutes_days_value, String.format(java.util.Locale.getDefault(), "%.1f", days))
     } else {
-        stringResource(R.string.replay_year_minutes_hours_value, grouped(summary.hours))
+        stringResource(R.string.hours_minutes_short, summary.minutes / 60, summary.minutes % 60)
     }
     KineticText(
         listOf(
@@ -518,8 +521,10 @@ private fun ColumnScope.Clock(year: ReplayYear, accent: Color) {
     val peak = summary.peakHour ?: return
     val personality = year.personality ?: return
     SetupLine(stringResource(R.string.replay_year_clock_start))
-    Spacer(Modifier.weight(0.4f))
-    Box(Modifier.fillMaxWidth().aspectRatio(1.15f), contentAlignment = Alignment.Center) {
+    Spacer(Modifier.height(16.dp))
+    // The dial takes what the words leave, so a large font shrinks it instead of
+    // pushing the last line off the card.
+    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         for (h in 0 until 24) clock.beat(BAR_START + h * BAR_STAGGER + BAR_GROW * 45 / 100, Haptic.Tick)
         val hours = remember(summary) {
             val max = summary.hourOfDay.maxOrNull()?.coerceAtLeast(1L) ?: 1L
@@ -562,7 +567,7 @@ private fun ColumnScope.Clock(year: ReplayYear, accent: Color) {
             modifier = Modifier.slam(clock, reveal, from = 2f),
         )
     }
-    Spacer(Modifier.weight(0.5f))
+    Spacer(Modifier.height(16.dp))
     val (title, detail) = when (personality) {
         ListeningPersonality.NIGHT_OWL -> R.string.replay_year_night_owl to R.string.replay_year_night_owl_detail
         ListeningPersonality.EARLY_BIRD -> R.string.replay_year_early_bird to R.string.replay_year_early_bird_detail

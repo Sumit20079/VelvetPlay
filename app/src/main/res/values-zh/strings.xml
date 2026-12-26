@@ -1586,7 +1586,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">相当于</string>
     <string name="replay_year_minutes_days_value">%1$s 天</string>
-    <string name="replay_year_minutes_hours_value">%1$s 小时</string>
     <string name="replay_year_minutes_days_end">的音乐。</string>
     <string name="replay_year_busiest_start">你听歌最多的一天是</string>
     <string name="replay_year_busiest_minutes">一天内听了 %1$s 分钟音乐</string>

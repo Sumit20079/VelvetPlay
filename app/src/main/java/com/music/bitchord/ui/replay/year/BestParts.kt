@@ -48,6 +48,9 @@ object BestParts {
     /** Starts already worked out this run, so reopening the story doesn't ask twice. */
     private val starts = ConcurrentHashMap<String, BestPartStart>()
 
+    /** How often each stretch of [videoId] is replayed, once [startFor] has asked. */
+    fun heat(videoId: String): Heatmap? = stored[videoId]?.heatmap()
+
     /** What is already known about [videoId], without asking anything. */
     fun known(videoId: String): BestPartStart? = starts[videoId]
 

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.replay.year
 
+import com.music.velvet.ui.Mark
 import androidx.compose.runtime.snapshotFlow
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
@@ -443,12 +444,14 @@ private fun YearChrome(
                 color = Color.White,
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
-            )
+            Mark(24.dp) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_logo),
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(width = 26.dp, height = 17.dp),
+                )
+            }
             Spacer(Modifier.width(7.dp))
             Text(
                 text = "Velvet Play",

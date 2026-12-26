@@ -1647,7 +1647,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Это</string>
     <string name="replay_year_minutes_days_value">%1$s дн.</string>
-    <string name="replay_year_minutes_hours_value">%1$s ч</string>
     <string name="replay_year_minutes_days_end">музыки.</string>
     <string name="replay_year_busiest_start">Ваш самый насыщенный день —</string>
     <string name="replay_year_busiest_minutes">%1$s минут музыки за один день</string>

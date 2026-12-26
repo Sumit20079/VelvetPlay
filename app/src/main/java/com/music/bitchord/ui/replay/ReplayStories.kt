@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.replay
 
+import com.music.velvet.ui.Mark
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -413,12 +414,14 @@ private fun StoryChrome(
                 modifier = Modifier.weight(1f),
             )
             // The mark and the word together, the way the card carries it.
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
-            )
+            Mark(24.dp) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_logo),
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(width = 26.dp, height = 17.dp),
+                )
+            }
             Spacer(Modifier.width(7.dp))
             Text(
                 text = "Velvet Play",
@@ -562,7 +565,11 @@ private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineR
         // only figure worth restating.
         text = buildString {
             if (summary.hours >= 1) {
-                append(context.getString(R.string.replay_hours_across, grouped(summary.hours)))
+                append(
+                    // "1h 54m" while it is short; whole hours once the minutes stop mattering.
+                    if (summary.hours < 10) formatListening(context, summary.totalMs)
+                    else context.getString(R.string.replay_hours_across, grouped(summary.hours)),
+                )
             } else {
                 append(context.getString(R.string.replay_across))
                 append(" ")

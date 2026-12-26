@@ -1611,7 +1611,6 @@
     </plurals>
     <string name="replay_year_minutes_days_start">Das sind</string>
     <string name="replay_year_minutes_days_value">%1$s Tage</string>
-    <string name="replay_year_minutes_hours_value">%1$s Stunden</string>
     <string name="replay_year_minutes_days_end">Musik.</string>
     <string name="replay_year_busiest_start">Dein größter Tag war</string>
     <string name="replay_year_busiest_minutes">%1$s Minuten Musik an einem Tag</string>
