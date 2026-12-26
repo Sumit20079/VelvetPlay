@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A song for you | Velvet Play</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Open it in the music app you use.">
+<meta name="theme-color" content="#0c141a">
+<meta property="og:type" content="music.song"><meta property="og:title" content="A song for you"><meta property="og:description" content="Open it in the music app you use.">
+<meta property="og:image" content="https://sumit20079.github.io/VelvetPlay/share.jpg">
+<link rel="icon" href="../icon.png">
+<style>
+@font-face{font-family:Anek;src:url(../fonts/anek-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Anek;src:url(../fonts/anek-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Anek;src:url(../fonts/anek-800.woff2) format("woff2");font-weight:800;font-display:swap}
+:root{--bg:#0c141a;--ink:#fff;--soft:#b7c6d0;--fill:#ffffff1a;--hot:#ffffff2b;--accent:#b9d8ee;--on:#0c141a}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg);color:var(--ink);font-family:Anek,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100svh;display:flex;flex-direction:column;align-items:center;overflow-x:clip}
+.glow{position:absolute;inset:0 0 auto;height:70svh;overflow:hidden;z-index:-1}
+.glow img{width:100%;height:100%;object-fit:cover;filter:blur(48px) saturate(1.3);transform:scale(1.4);opacity:.55}
+.glow::after{content:"";position:absolute;inset:0;background:linear-gradient(#0c141a55,#0c141a)}
+main{width:100%;max-width:460px;padding:max(28px,env(safe-area-inset-top)) 20px 28px;display:flex;flex-direction:column;flex:1}
+.art{width:100%;aspect-ratio:1.42;border-radius:40px;overflow:hidden;background:var(--fill)}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.art img.boxed{transform:scale(1.36)}
+h1{font-size:clamp(30px,9vw,42px);line-height:1.08;font-weight:800;margin-top:20px;overflow-wrap:anywhere}
+.by{font-size:21px;color:var(--accent);margin-top:3px}
+.in{font-weight:600;color:var(--soft);margin:22px 0 10px;font-size:17px}
+ul{list-style:none;padding:0;display:grid;gap:8px}
+a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+li a{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 20px;border-radius:24px;background:var(--fill);font-size:19px;font-weight:600}
+li a:active,li a:hover{background:var(--hot)}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.get{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:10px;height:66px;border-radius:28px;background:var(--accent);color:var(--on);font-size:19px;font-weight:800}
+.gap{height:26px}
+.note{color:var(--soft);font-size:15px;text-align:center;margin-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"><img id="glow" alt=""></div>
+<main>
+<div class="art" id="art"><img id="cover" alt="" width="640" height="450"></div>
+<h1 id="name">A song for you</h1>
+<p class="by" id="by"></p>
+<p class="in" id="in">Open it in</p>
+<ul id="apps"></ul>
+<div class="gap"></div>
+<a class="get" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Get Velvet Play, it's free</a>
+<p class="note" id="note">Other apps may open a search instead of the exact song.</p>
+</main>
+<script>
+// Everything about the song stands after the # in the address, which a browser never sends to the site.
+(function(){
+  var p=new URLSearchParams(location.hash.slice(1)||location.search), id=p.get('v')||'', $=function(i){return document.getElementById(i)};
+  var name=(p.get('n')||'').slice(0,200), by=(p.get('a')||'').slice(0,200), t=Math.max(0,parseInt(p.get('t'),10)||0);
+  if(!/^[\w-]{11}$/.test(id)){ $('name').textContent="This link isn't complete"; $('in').hidden=$('note').hidden=true; $('art').hidden=true; return }
+  if(name){ $('name').textContent=name; document.title=name+(by?' by '+by:'') }
+  $('by').textContent=by;
+  var cover=$('cover'), pic='https://i.ytimg.com/vi/'+id+'/';
+  cover.onload=function(){ if(cover.naturalWidth<200 && cover.src.indexOf('hqdefault')<0) small() };
+  cover.onerror=function(){ if(cover.src.indexOf('hqdefault')<0) small(); else $('art').hidden=true };
+  function small(){ cover.className='boxed'; cover.src=pic+'hqdefault.jpg' }
+  cover.src=pic+'maxresdefault.jpg'; $('glow').src=pic+'mqdefault.jpg';
+  var q=encodeURIComponent((name+' '+by.split(',')[0]).trim()), at=t?'&t='+t:'', list=[
+    ['Spotify','https://open.spotify.com/search/'+q],
+    ['Apple Music','https://music.apple.com/search?term='+q],
+    ['YouTube Music','https://music.youtube.com/watch?v='+id+at],
+    ['YouTube','https://www.youtube.com/watch?v='+id+at]];
+  if(!name) list.splice(0,2);
+  if(/Android/i.test(navigator.userAgent)) list.push(['Velvet Play','intent://sumit20079.github.io/VelvetPlay/song/?v='+id+at+'#Intent;scheme=https;package=io.github.sumit20079.velvetplay;S.browser_fallback_url='+encodeURIComponent('https://sumit20079.github.io/VelvetPlay/')+';end']);
+  list.forEach(function(x){
+    var li=document.createElement('li'), a=document.createElement('a');
+    a.href=x[1]; a.textContent=x[0];
+    a.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+    li.appendChild(a); $('apps').appendChild(li);
+  });
+})();
+</script>
+<noscript><p class="note">Turn on JavaScript to see the song.</p></noscript>
+</body>
+</html>

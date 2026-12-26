@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guess the song | Velvet Play</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Ten songs, three seconds of each.">
+<meta name="theme-color" content="#1c0b06">
+<meta property="og:type" content="website"><meta property="og:title" content="Can you beat me?"><meta property="og:description" content="Ten songs, three seconds of each.">
+<meta property="og:image" content="https://sumit20079.github.io/VelvetPlay/share.jpg">
+<link rel="icon" href="../icon.png">
+<style>
+@font-face{font-family:Anek;src:url(../fonts/anek-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Anek;src:url(../fonts/anek-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Anek;src:url(../fonts/anek-800.woff2) format("woff2");font-weight:800;font-display:swap}
+:root{--bg:#1c0b06;--ink:#fff;--soft:#e0bfad;--fill:#ffffff1a;--hot:#ffffff2b;--accent:#f9cba9;--on:#2a0f07}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg);color:var(--ink);font-family:Anek,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100svh;display:flex;flex-direction:column;align-items:center;overflow-x:clip}
+.glow{position:absolute;inset:0 0 auto;height:70svh;overflow:hidden;z-index:-1}
+.glow img{width:100%;height:100%;object-fit:cover;filter:blur(48px) saturate(1.3);transform:scale(1.4);opacity:.55}
+.glow::after{content:"";position:absolute;inset:0;background:linear-gradient(#1c0b0655,#1c0b06)}
+main{width:100%;max-width:460px;padding:max(28px,env(safe-area-inset-top)) 20px 28px;display:flex;flex-direction:column;flex:1}
+.art{width:100%;aspect-ratio:1.42;border-radius:40px;overflow:hidden;background:var(--fill)}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.art img.boxed{transform:scale(1.36)}
+h1{font-size:clamp(30px,9vw,42px);line-height:1.08;font-weight:800;margin-top:20px;overflow-wrap:anywhere}
+.by{font-size:21px;color:var(--accent);margin-top:3px}
+.in{font-weight:600;color:var(--soft);margin:22px 0 10px;font-size:17px}
+ul{list-style:none;padding:0;display:grid;gap:8px}
+a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+li a{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 20px;border-radius:24px;background:var(--fill);font-size:19px;font-weight:600}
+li a:active,li a:hover{background:var(--hot)}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.get{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:10px;height:66px;border-radius:28px;background:var(--accent);color:var(--on);font-size:19px;font-weight:800}
+.score{border-radius:40px;background:var(--accent);color:var(--on);padding:20px 26px 24px;margin-top:8px}.score b{font-size:128px;line-height:.95;font-weight:800;letter-spacing:-.02em}.score i{font-style:normal;font-size:38px;font-weight:800}.score p{font-size:22px;font-weight:600;margin-top:8px}
+.how{color:var(--soft);font-size:19px;line-height:1.45;margin:22px 0 26px}
+.go{display:flex;align-items:center;justify-content:center;height:66px;border-radius:28px;background:var(--accent);color:var(--on);font-size:20px;font-weight:800}
+.go+.get{margin-top:10px;background:var(--fill);color:var(--ink)}
+.note{color:var(--soft);font-size:15px;text-align:center;margin-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Guess the song</h1>
+<div class="score" id="score"><b id="points">?</b> <i id="of"></i><p id="who">Can you do better?</p></div>
+<p class="how">You hear three seconds of a song and pick its name out of four. You get the same ten songs your friend had.</p>
+<a class="go" id="go" href="../">Play this round</a>
+<a class="get" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Get Velvet Play, it's free</a>
+<p class="note" id="note">The round opens in Velvet Play for Android. Install it first, then come back to this link.</p>
+</main>
+<script>
+// The round stands after the # in the address, which a browser never sends to the site.
+(function(){
+  var p=new URLSearchParams(location.hash.slice(1)||location.search), $=function(i){return document.getElementById(i)};
+  var ids=(p.get('s')||'').split('.').filter(function(x){return /^[\w-]{11}$/.test(x)}).slice(0,20), n=parseInt(p.get('p'),10), who=(p.get('n')||'').slice(0,30);
+  if(ids.length<4){ $('score').hidden=$('go').hidden=true; $('note').textContent="This link isn't complete. Ask your friend to send it again."; return }
+  if(n>=0 && n<=ids.length){ $('points').textContent=n; $('of').textContent='of '+ids.length; $('who').textContent=(who||'Your friend')+' got '+n+'. Can you do better?' } else $('score').hidden=true;
+  if(/Android/i.test(navigator.userAgent)) $('go').href='intent://sumit20079.github.io/VelvetPlay/round/?s='+ids.join('.')+(n>=0?'&p='+n:'')+(who?'&n='+encodeURIComponent(who):'')+'#Intent;scheme=https;package=io.github.sumit20079.velvetplay;S.browser_fallback_url='+encodeURIComponent('https://sumit20079.github.io/VelvetPlay/')+';end';
+  else { $('go').hidden=true; $('note').textContent='Rounds open in Velvet Play for Android. Open this link on an Android phone.' }
+})();
+</script>
+</body>
+</html>
