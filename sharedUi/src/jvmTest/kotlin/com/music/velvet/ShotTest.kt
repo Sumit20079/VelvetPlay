@@ -173,6 +173,8 @@ class ShotTest {
     private val out = System.getProperty("shots")
 
     @Test fun playerCover() = shot("player") { PlayerShot(Pane.COVER) }
+    /** A phone as narrow as many are, in the widest letters. */
+    @Test fun playerNarrow() = shot("player-narrow", w = 360, h = 800, frames = 60) { PlayerShot(Pane.COVER, 3) }
     @Test fun playerBengali() = shot("player-bn", frames = 30) { PlayerShot(Pane.COVER, 1) }
     @Test fun playerMono() = shot("player-mono", frames = 30) { PlayerShot(Pane.COVER, 6) }
     @Test fun playerLyrics() = shot("player-lyrics") { PlayerShot(Pane.LYRICS) }
@@ -650,6 +652,7 @@ private fun installFakes() {
                 "getMusicVideoSupported" -> true
                 "rememberRemoteArtworkUrl" -> (args?.firstOrNull() as? Song)?.thumbnailUrl
                 "rememberOutputPicker" -> args!![0]
+                "rememberAudioOutputs" -> listOf(com.music.bitchord.ui.player.AudioOutputDevice(7, "OnePlus Nord Buds 4 Pro", com.music.bitchord.ui.player.AudioOutputKind.BLUETOOTH, true, com.music.bitchord.ui.player.BluetoothForm.BUDS))
                 else -> null
             }
         } as PlayerHost,

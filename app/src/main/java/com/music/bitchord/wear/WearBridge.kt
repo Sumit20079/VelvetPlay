@@ -131,7 +131,8 @@ object WearBridge {
     @Volatile private var art: Art? = null
 
     /** Null until asked. Kept current by a capability listener after that. */
-    @Volatile private var watchReachable: Boolean? = null
+    // This app has none for a watch, so none is looked for.
+    @Volatile private var watchReachable: Boolean? = false
     @Volatile private var listening = false
     private var flushJob: Job? = null
 
@@ -270,13 +271,7 @@ object WearBridge {
     }
 
     /** Asks again which watch is in reach — the output sheet opening. */
-    fun refreshWatchOutput(context: Context) {
-        val app = context.applicationContext
-        scope.launch {
-            watchReachable = null
-            isWatchReachable(app)
-        }
-    }
+    fun refreshWatchOutput(context: Context) = Unit
 
     /** Make the watch the speaker, from the phone. Main thread. */
     fun selectWatchOutput() {

@@ -113,13 +113,17 @@ import com.music.bitchord.sharedui.resources.widget_next
 import com.music.bitchord.sharedui.resources.pause
 import com.music.bitchord.sharedui.resources.play
 import com.music.bitchord.sharedui.resources.widget_previous
+import com.music.bitchord.sharedui.resources.this_phone
 import com.music.bitchord.sharedui.resources.up_next
+import androidx.compose.material.icons.rounded.Cast
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.player.ArtistCreditsMarquee
 import com.music.bitchord.ui.player.CurrentLyricStrip
 import com.music.bitchord.ui.player.artistCredits
 import com.music.bitchord.ui.player.PlaybackQualityLabel
+import com.music.bitchord.ui.player.iconFor
+import com.music.bitchord.ui.player.outputLabel
 import com.music.bitchord.ui.player.PlayerBackHandler
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.player.PlayerSettings
@@ -638,19 +642,30 @@ internal fun Seek(
         else if (!bare) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Lets the label between them sit in the true middle whatever the times are.
             Text(formatTime((shown * durationMs).toLong()), Modifier.width(54.dp), Color.White.copy(alpha = .8f), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Row(
-                Modifier.weight(1f).tap(stringResource(Res.string.audio_output), onClick = onOutput).padding(vertical = 3.dp),
-                Arrangement.Center,
-                Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Headphones, stringResource(Res.string.audio_output), Modifier.size(17.dp), Color.White.copy(alpha = .8f))
-                PlaybackQualityLabel(song, isLoading, Modifier.padding(start = 6.dp))
-            }
+            Box(Modifier.weight(1f).padding(horizontal = 4.dp), Alignment.Center) { OutputPill(song, isLoading, onOutput) }
             Text(
                 left, Modifier.width(54.dp), Color.White.copy(alpha = .8f),
                 style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = TextAlign.End,
             )
         }
+    }
+}
+
+/** What the music comes out of, by its name, and the way to change it. */
+@Composable
+private fun OutputPill(song: Song, isLoading: Boolean, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+    val device = PlayerPlatform.host.rememberAudioOutputs().firstOrNull { it.isActive }
+    val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
+    val name = cast.connectedName ?: device?.let { outputLabel(it, null) } ?: stringResource(Res.string.this_phone)
+    Row(
+        Modifier.tap(stringResource(Res.string.audio_output), onClick = { haptics.play(Haptic.Select); onClick() }).height(38.dp).raised(RoundedCornerShape(19.dp), Color.White.copy(alpha = .14f)).padding(start = 11.dp, end = 14.dp),
+        Arrangement.Center, Alignment.CenterVertically,
+    ) {
+        Icon(if (cast.connectedName != null) Icons.Rounded.Cast else device?.let(::iconFor) ?: Icons.Rounded.Headphones, stringResource(Res.string.audio_output), Modifier.size(20.dp), LocalTint.current.accent)
+        // A maker's name in front of a long one says nothing the rest doesn't.
+        Text(if (name.length > 18 && ' ' in name) name.substringAfter(' ') else name, Modifier.padding(start = 7.dp).weight(1f, false), Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PlaybackQualityLabel(song, isLoading, Modifier.padding(start = 6.dp))
     }
 }
 
@@ -710,11 +725,14 @@ private fun PanePill(icon: ImageVector, label: String, on: Boolean, still: Color
     val fill by animateColorAsState(if (on) tint.accent else still, label = "pill")
     val ink by animateColorAsState(if (on) tint.deep else Color.White, label = "pill ink")
     Row(
-        modifier.tap(onClick = onClick).height(52.dp).raised(RoundedCornerShape(22.dp), fill).padding(horizontal = 8.dp),
+        modifier.tap(onClick = onClick).height(52.dp).raised(RoundedCornerShape(22.dp), fill).padding(horizontal = 5.dp),
         Arrangement.Center,
         Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(22.dp), ink)
-        Text(label, Modifier.padding(start = 7.dp), ink, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A narrow phone or a wide letter: smaller, and only then cut short.
+        val size = MaterialTheme.typography.titleSmall.fontSize
+        var scale by remember(label, size) { mutableStateOf(1f) }
+        Text(label, Modifier.padding(start = 5.dp), ink, size * scale, style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow && scale > .75f) scale -= .07f })
     }
 }

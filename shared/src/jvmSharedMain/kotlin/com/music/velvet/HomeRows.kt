@@ -20,7 +20,7 @@ object HomeRows {
     fun loved(heard: List<Heard>, saved: List<Song>, title: String, hour: Int, now: Long = System.currentTimeMillis()): List<HomeShelf> {
         val used = HashSet<String>()
         fun row(title: String, songs: List<Song>, more: String? = null): HomeShelf? {
-            val fresh = songs.filter { Taste.allows(it) && Taste.songKey(it.title, it.artist) !in used }.take(MOST)
+            val fresh = songs.filter { Taste.welcomes(it) && Taste.songKey(it.title, it.artist) !in used }.take(MOST)
             if (fresh.size < LEAST) return null
             fresh.mapTo(used) { Taste.songKey(it.title, it.artist) }
             return HomeShelf(title, fresh.map(::card), moreBrowseId = more)

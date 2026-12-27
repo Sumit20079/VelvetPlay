@@ -41,7 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -152,12 +152,14 @@ private fun VoteRow(name: String, share: Float, vote: Int, lead: (@Composable ()
 fun QuickStart(
     /** Artists worth offering somebody who listens in these languages, pictures and all. Null while they load. */
     artistsFor: @Composable (Set<Tongue>) -> List<Taste.Artist>?,
+    onSkip: () -> Unit = {},
     onDone: (Set<Tongue>, List<Taste.Artist>) -> Unit,
 ) {
     val tint = LocalTint.current
     var step by rememberSaveable { mutableStateOf(0) }
-    val tongues = remember { mutableStateListOf<Tongue>() }
-    val artists = remember { mutableStateListOf<Taste.Artist>() }
+    // What was picked last time is still picked.
+    val tongues = remember { Taste.said.value.tongues.filterValues { it == Taste.MORE }.keys.toMutableStateList() }
+    val artists = remember { Taste.asked().toMutableStateList() }
     Column(Modifier.fillMaxSize().background(tint.deep).velvetPage(tint).statusBarsPadding().navigationBarsPadding().padding(bottom = 14.dp)) {
         Spacer(Modifier.height(24.dp))
         PageName(stringResource(if (step == 0) Res.string.start_title else Res.string.start_artists), stringResource(Res.string.start_detail).takeIf { step == 0 })
@@ -176,8 +178,8 @@ fun QuickStart(
                 val offered = artistsFor(tongues.toSet())
                 LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = PAGE_GUTTER, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     items(offered.orEmpty(), key = { it.name }) { artist ->
-                        val on = artists.any { it.name == artist.name }
-                        Column(Modifier.tap { if (on) artists.removeAll { it.name == artist.name } else artists += artist }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val on = artists.any { Taste.key(it.name) == Taste.key(artist.name) }
+                        Column(Modifier.tap { if (on) artists.removeAll { Taste.key(it.name) == Taste.key(artist.name) } else artists += artist }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Box {
                                 Cover(artist.art, 400, Modifier.fillMaxWidth().aspectRatio(1f), CircleShape)
                                 if (on) Box(Modifier.matchParentSize().clip(CircleShape).background(tint.accent.copy(alpha = .72f)), Alignment.Center) { Icon(Icons.Rounded.Check, null, Modifier.size(46.dp), tint.deep) }
@@ -189,7 +191,7 @@ fun QuickStart(
             }
         }
         Row(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
-            WordBlock(null, stringResource(Res.string.start_skip)) { onDone(emptySet(), emptyList()) }
+            WordBlock(null, stringResource(Res.string.start_skip)) { onSkip() }
             WordBlock(null, stringResource(if (step == 0) Res.string.start_next else Res.string.start_done), Modifier.weight(1f), tint.accent, tint.deep) {
                 if (step == 0) step = 1 else onDone(tongues.toSet(), artists.toList())
             }
@@ -262,6 +264,10 @@ fun guessFrom(heard: List<Heard>, saved: List<Song> = emptyList()): Guess {
     return Guess(
         artists,
         all.map { (song, weight) -> Tongue.of(song.title, song.artist) to weight }.shares().filter { it.second > .05f },
-        all.flatMap { (song, weight) -> Mood.of(song.title, song.albumName).map { it to weight } }.shares(),
+        all.flatMap { (song, weight) -> Mood.of(song.title, song.albumName).map { it to weight } }.let { all ->
+            // One or two songs are no mood of theirs.
+            val songs = all.groupingBy { it.first }.eachCount()
+            all.filter { songs.getValue(it.first) >= 3 }
+        }.shares(),
     )
 }

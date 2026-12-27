@@ -30,6 +30,47 @@ class TasteTest {
         }
     }
 
+    /** Titles that say nothing by themselves, which most Hindi and Bengali ones don't. */
+    @Test fun languagesByWhoSingsThem() {
+        for ((title, by) in listOf("Kesariya" to "Pritam, Arijit Singh & Amitabh Bhattacharya", "Kabira" to "Pritam", "Iktara" to "Amit Trivedi", "Faasle" to "Aditya Rikhari", "Masakali" to "Mohit Chauhan", "Tere Bina" to "A.R. Rahman", "Ajab Si" to "Vishal-Shekhar")) assertEquals(Tongue.HINDI, Tongue.of(title, by), title)
+        for ((title, by) in listOf("Boba Tunnel" to "Anupam Roy", "Bishakto Manush" to "Rupam Islam & Fossils", "Mon Majhi Re" to "Arijit Singh", "Tumi Jake Bhalobaso (From \"Praktan\")" to "Iman Chakraborty", "Tomake Chai" to "Arijit Singh", "Ke Tui Bol" to "Arijit Singh")) assertEquals(Tongue.BENGALI, Tongue.of(title, by), title)
+        assertEquals(Tongue.PUNJABI, Tongue.of("Excuses", "AP Dhillon, Gurinder Gill"))
+        for ((title, by) in listOf("Blinding Lights" to "The Weeknd", "Pon de Replay" to "Rihanna", "Oh, Pretty Woman" to "Roy Orbison", "Get Busy" to "Sean Paul", "Layla" to "Derek & The Dominos")) assertEquals(Tongue.ENGLISH, Tongue.of(title, by), title)
+    }
+
+    @Test fun languagesLearntFromTheirOtherSongs() {
+        assertEquals(Tongue.ENGLISH, Tongue.of("Silence", "Nobody Known"))
+        Singers.learn(listOf("Tum Hi Ho", "Tera Mera Dil", "Kabhi Jo Baadal Barse").map { song(it, "Nobody Known") })
+        assertEquals(Tongue.HINDI, Tongue.of("Silence", "Nobody Known"))
+        Singers.learn(emptyList())
+    }
+
+    @Test fun moodsAreNotReadOffAFilmsName() {
+        assertTrue(Mood.of("Kesariya", "Brahmastra (Original Motion Picture Soundtrack)").isEmpty())
+        assertTrue(Mood.of("Twist", "Love Aaj Kal").isEmpty())
+        assertEquals(setOf(Mood.CALM), Mood.of("Raabta", "Lofi Flip"))
+        assertEquals(setOf(Mood.LOVE), Mood.of("Love Story", "Fearless"))
+    }
+
+    @Test fun lessMeansNotPutForward() {
+        Taste.vote(artist("Tired of"), Taste.LESS)
+        assertFalse(Taste.welcomes(song("X", "Somebody, Tired Of")))
+        assertTrue(Taste.allows(song("X", "Tired Of")))
+        assertFalse(Taste.welcomes("Tired of"))
+        assertTrue(Taste.welcomes("Loved"))
+    }
+
+    @Test fun pickingAgainLetsGoOfWhatIsNoLongerPicked() {
+        Taste.start(setOf(Tongue.BENGALI, Tongue.ENGLISH), listOf(artist("One"), artist("Two")))
+        Taste.vote(artist("Three"), Taste.LESS)
+        Taste.later()
+        assertEquals(setOf("One", "Two"), Taste.asked().mapTo(HashSet()) { it.name })
+        Taste.start(setOf(Tongue.BENGALI), listOf(artist("Two")))
+        assertEquals(listOf("Two"), Taste.asked().map { it.name })
+        assertEquals(setOf(Tongue.BENGALI), Taste.said.value.tongues.filterValues { it > 0 }.keys)
+        assertEquals(Taste.LESS, Taste.said.value.artists["three"]?.vote)
+    }
+
     @Test fun neverAgainCoversOtherUploadsAndNothingElse() {
         Taste.neverAgain(song("Tin Roof (Official Video)", "Riverline", "aaa"))
         assertFalse(Taste.allows(song("Tin Roof", "Riverline", "bbb")))

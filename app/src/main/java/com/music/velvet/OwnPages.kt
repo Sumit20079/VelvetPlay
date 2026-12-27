@@ -1,5 +1,7 @@
 package com.music.velvet
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.music.velvet.ui.StationPage
 import com.music.bitchord.playback.QueueShuffle
 import com.music.velvet.widgets.WidgetsPage
@@ -106,6 +108,9 @@ class OwnHost(
     /** Plays a song and more like it. */
     val play: (Song) -> Unit,
     val pause: () -> Unit,
+    val resume: () -> Unit,
+    /** Something was said about what they like: Home is to be built over. */
+    val tasted: () -> Unit,
     /** Takes songs out of a playlist of theirs. False if it couldn't. */
     val takeOut: suspend (browseId: String, songs: List<Song>) -> Boolean,
     val isPlaying: Boolean,
@@ -178,11 +183,20 @@ private fun StyleHost(host: OwnHost, contentPadding: PaddingValues) {
 }
 
 @Composable
-private fun rememberGuess(host: OwnHost): Guess? = produceState<Guess?>(null) { value = guessFrom(ListeningStats.heard(), host.savedSongs()) }.value
+private fun rememberGuess(host: OwnHost): Guess? = produceState<Guess?>(null) {
+    val heard = ListeningStats.heard(); val saved = host.savedSongs()
+    value = withContext(Dispatchers.Default) { Singers.learn(heard.map { it.song } + saved); guessFrom(heard, saved) }
+}.value
 
 @Composable
 private fun TasteHost(host: OwnHost, contentPadding: PaddingValues) {
     val guess = rememberGuess(host) ?: return
+    val context = LocalContext.current
+    // Once, on the way out, for all that was changed: Home takes a few seconds to build.
+    DisposableEffect(Unit) {
+        val before = Taste.said.value
+        onDispose { if (Taste.said.value.copy(asked = true) != before.copy(asked = true)) { host.tasted(); Toast.makeText(context.applicationContext, R.string.taste_updating, Toast.LENGTH_SHORT).show() } }
+    }
     TastePage(guess, contentPadding, onMatch = { host.go(AppRoute.Match) }, onPick = Taste::askAgain)
 }
 
@@ -230,14 +244,17 @@ private fun StartHost(onDone: () -> Unit) {
     QuickStart(
         artistsFor = { tongues ->
             produceState<List<Taste.Artist>?>(null, tongues) {
-                val names = Starters.of(tongues)
+                // Those picked before come first, to be seen and let go of.
+                val picked = Taste.asked()
+                val names = (picked.map { it.name } + Starters.of(tongues)).distinctBy(Taste::key)
                 val found = HashMap<String, Taste.Artist>()
+                picked.filter { it.art != null }.forEach { found[it.name] = it }
                 // Their names at once, and their faces as they come.
                 fun show() { value = names.map { found[it] ?: Taste.Artist(it) } }
                 show()
                 val slots = Semaphore(5)
                 coroutineScope {
-                    names.map { name ->
+                    names.filter { it !in found }.map { name ->
                         async {
                             val hit = slots.withPermit { YtMusicRepository.search(name, SearchFilter.ARTISTS).getOrNull() }
                                 ?.filterIsInstance<SearchResult.Browse>()?.firstOrNull { Taste.key(it.item.title) == Taste.key(name) } ?: return@async
@@ -248,6 +265,7 @@ private fun StartHost(onDone: () -> Unit) {
                 }
             }.value
         },
+        onSkip = Taste::later,
     ) { tongues, artists -> Taste.start(tongues, artists); onDone() }
 }
 
@@ -266,7 +284,7 @@ private fun FocusHost(host: OwnHost, contentPadding: PaddingValues) {
         minutes, { minutes = it }, own, { own = it }, left, remember(end) { Focus.today() }, contentPadding,
         onStart = {
             Focus.start(context, minutes)
-            if (!own || host.song == null) scope.launch {
+            if (own && host.song != null) host.resume() else scope.launch {
                 val songs = YtMusicRepository.search("lofi instrumental focus study", SearchFilter.SONGS).getOrNull().orEmpty().filterIsInstance<SearchResult.Track>().map { it.song }
                 if (songs.isNotEmpty()) host.playAll(Taste.arrange(songs.shuffled()), title)
             }
@@ -385,7 +403,7 @@ fun SearchTools(onSaid: (String) -> Unit, onHear: () -> Unit) {
 fun FirstQuestions(onDone: () -> Unit) {
     val said by Taste.said.collectAsStateWithLifecycle()
     AnimatedVisibility(!said.asked, enter = fadeIn(), exit = fadeOut()) {
-        BackHandler { Taste.start(emptySet(), emptyList()) }
+        BackHandler { Taste.later() }
         StartHost(onDone)
     }
 }

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.flowOf
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.TopPickKind
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -118,7 +120,7 @@ class Station(
         const val PATIENCE_MS = 6_000L
 
         fun of(pick: TopPick, title: String, subtitle: String) = Station(pick.source, title, subtitle, pick.images, pick.kind != TopPickKind.LATEST_RELEASE) {
-            if (pick.kind == TopPickKind.LATEST_RELEASE) browse(pick.browseId!!, title) else TopPicks.arriving(pick)
+            if (pick.kind == TopPickKind.LATEST_RELEASE) browse(pick.browseId!!, title) else TopPicks.arriving(pick).map { songs -> songs.filter(Taste::welcomes) }.filter { it.isNotEmpty() }
         }
 
         fun of(item: ShelfItem) = Station(item.browseId!!, item.title, item.subtitle, listOfNotNull(item.thumbnailUrl), false) { browse(item.browseId!!, item.title) }

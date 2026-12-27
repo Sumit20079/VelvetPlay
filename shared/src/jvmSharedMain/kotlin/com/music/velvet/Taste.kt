@@ -63,14 +63,18 @@ object Taste {
     fun vote(tongue: Tongue, vote: Int) = change { it.copy(tongues = it.tongues + (tongue to vote)) }
     fun vote(mood: Mood, vote: Int) = change { it.copy(moods = it.moods + (mood to vote)) }
 
-    /** The first questions, answered. Either list may be empty. */
+    /** The first questions, answered. Either list may be empty. What was picked before and isn't any more is let go of. */
     fun start(tongues: Set<Tongue>, artists: List<Artist>) = change { said ->
+        val names = artists.mapTo(HashSet()) { key(it.name) }
         said.copy(
             asked = true,
-            tongues = said.tongues + tongues.associateWith { MORE },
-            artists = said.artists + artists.associate { key(it.name) to it.copy(vote = MORE) },
+            tongues = said.tongues.filterValues { it != MORE } + tongues.associateWith { MORE },
+            artists = said.artists.mapValues { (k, a) -> if (a.vote == MORE && k !in names) a.copy(vote = 0) else a } + artists.associate { key(it.name) to it.copy(vote = MORE) },
         )
     }
+
+    /** The first questions, waved away: everything stays as it was. */
+    fun later() = change { it.copy(asked = true) }
 
     /** Puts the first questions again. What was answered before stays. */
     fun askAgain() = change { it.copy(asked = false) }
@@ -88,6 +92,14 @@ object Taste {
     fun forgive(artist: Artist) = change { said -> said.copy(neverArtists = said.neverArtists.filter { key(it.name) != key(artist.name) }) }
 
     // ---- What it does to a list ----
+
+    private fun voteOf(credit: String): Int = _said.value.artists.let { all -> names(credit).mapNotNull { all[it]?.vote?.takeIf { v -> v != 0 } }.minOrNull() ?: 0 }
+
+    /** Fit to be put forward by the app itself: neither never wanted, nor by somebody they want less of. */
+    fun welcomes(song: Song): Boolean = allows(song) && voteOf(song.artist) != LESS
+    fun welcomes(artist: String): Boolean = voteOf(artist) != LESS && _said.value.neverArtists.none { key(it.name) in names(artist) }
+    /** Those they asked for more of. */
+    fun asked(): List<Artist> = _said.value.artists.values.filter { it.vote == MORE }
 
     fun allows(song: Song): Boolean = allows(song.videoId, song.title, song.artist)
 
@@ -114,7 +126,7 @@ object Taste {
      */
     fun weigh(song: Song): Int {
         val said = _said.value
-        val artist = names(song.artist).mapNotNull { said.artists[it]?.vote?.takeIf { v -> v != 0 } }.minOrNull() ?: 0
+        val artist = voteOf(song.artist)
         val tongue = said.tongues[Tongue.of(song.title, song.artist)] ?: 0
         val moods = Mood.of(song.title, song.albumName).sumOf { said.moods[it] ?: 0 }.coerceIn(-1, 1)
         return artist * 4 + tongue * 2 + moods

@@ -41,16 +41,15 @@ object AutomixModels {
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
     /**
-     * The weights come from the latest app release, attached as
-     * `model_<file>` so they list below the APKs. Every release must attach
-     * both files under those names, or Automix cannot download them until one
-     * does (the update checker only picks up `.apk` assets, so they never
-     * confuse it). A copy is only kept if it matches the size and SHA-256
-     * below, so new weights need a new app version, not just new assets. On
-     * disk they keep the plain names.
+     * The weights, on a branch of their own beside the app's source, and in
+     * BitChord's latest release where they came from, should ours be out of
+     * reach. A copy is only kept if it matches the size and SHA-256 below, so
+     * new weights need a new app version. On disk they keep the plain names.
      */
-    private const val RELEASE_URL =
-        "https://github.com/kushagrasinghx/BitChord/releases/latest/download/model_"
+    private val SOURCES = listOf(
+        "https://raw.githubusercontent.com/Sumit20079/VelvetPlay/models/",
+        "https://github.com/kushagrasinghx/BitChord/releases/latest/download/model_",
+    )
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
@@ -240,9 +239,14 @@ object AutomixModels {
     }
 
     private fun fetch(model: Model, progress: (Long) -> Unit) {
+        SOURCES.dropLast(1).forEach { source -> runCatching { fetch(source, model, progress) }.onSuccess { return }.onFailure { Log.w(TAG, "${model.fileName} not to be had from $source", it) } }
+        fetch(SOURCES.last(), model, progress)
+    }
+
+    private fun fetch(source: String, model: Model, progress: (Long) -> Unit) {
         val target = fileFor(model) ?: return
         val part = File(target.parentFile, "${model.fileName}.part")
-        val url = RELEASE_URL + model.fileName
+        val url = source + model.fileName
         val request = Request.Builder().url(url).build()
         Log.i(TAG, "Fetching $url")
         Http.client.newCall(request).execute().use { response ->

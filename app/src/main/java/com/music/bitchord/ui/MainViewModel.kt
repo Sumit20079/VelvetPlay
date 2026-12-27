@@ -2126,6 +2126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun showOwnRows(taste: PlaylistTaste.Stored) {
         val heard = withContext(Dispatchers.IO) { runCatching { ListeningStats.heard() }.getOrDefault(emptyList()) }
+        withContext(Dispatchers.Default) { com.music.velvet.Singers.learn(heard.map { it.song } + playlistSongs(taste)) }
         _loved.value = HomeRows.loved(heard, playlistSongs(taste), text(R.string.songs_you_love), LocalDateTime.now().hour)
         _smart.value = Smart.entries.filter { it.of(heard).isNotEmpty() }.map { ShelfItem(it.label, it.detail, null, null, it.id) }
         val near = taste.because.map { (name, tracks) -> HomeShelf(text(R.string.because_you_play, name), tracks.map { HomeRows.card(it.toSong()) }) }
@@ -2137,19 +2138,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val played = runCatching { ListeningStats.heard() }.getOrDefault(emptyList())
         val known = YtMusicRepository.recentHistory().getOrNull().orEmpty() + played.map { it.song }
         val artists = guessFrom(played, saved).artists.map { it.first }
-            .filter { (Taste.said.value.artists[Taste.key(it.name)]?.vote ?: 0) >= 0 && Taste.leads(it.name) }.take(6).shuffled()
+            .filter { Taste.welcomes(it.name) && Taste.leads(it.name) }.take(6).shuffled()
+        val asked = Taste.asked().shuffled()
         val songs = played.sortedByDescending { it.plays }.map { it.song } + saved
-        var seeds = artists.mapNotNull { artist ->
-            songs.firstOrNull { Taste.key(artist.name) in Taste.names(it.artist) && it.localUri == null && it.videoId.length == 11 }?.let { artist.name to it }
-        }.take(2)
+        fun heardBy(artist: Taste.Artist) = songs.firstOrNull { Taste.key(artist.name) in Taste.names(it.artist) && it.localUri == null && it.videoId.length == 11 }?.let { artist.name to it }
+        // Somebody they asked for more of, and somebody they simply play.
+        val theirs = coroutineScope { asked.take(3).map { artist -> async { artist to YtMusicRepository.search(artist.name, SearchFilter.SONGS).getOrNull().orEmpty().filterIsInstance<SearchResult.Track>().map { it.song }.filter { Taste.key(artist.name) in Taste.names(it.artist) } } }.awaitAll() }
+        val lead = theirs.firstNotNullOfOrNull { (artist, found) -> heardBy(artist) ?: found.firstOrNull()?.let { artist.name to it } }
+        var seeds = (listOfNotNull(lead) + artists.filter { it.name != lead?.first }.mapNotNull(::heardBy)).take(2)
         // Nothing played and no playlists, but artists were picked at the start: their best known song does.
         if (seeds.isEmpty()) seeds = Taste.said.value.artists.values.filter { it.vote > 0 }.shuffled().take(3).mapNotNull { artist ->
             YtMusicRepository.search(artist.name, SearchFilter.SONGS).getOrNull()?.firstNotNullOfOrNull { (it as? SearchResult.Track)?.song }?.let { artist.name to it }
         }
         val near = HomeRows.near(seeds, known + saved, radio = { YtMusicRepository.radio(it).getOrNull() })
-        val picks = PlaylistSuggestions.pick(saved.shuffled().ifEmpty { Smart.top(played, 40).shuffled() }, heard = known + near.flatMap { it.songs }) {
+        val met = (known + saved + near.flatMap { it.songs }).mapTo(HashSet()) { Taste.songKey(it.title, it.artist) }
+        // A few songs they don't know yet by each of those they asked for more of, and then what the radio finds.
+        val more = theirs.map { (_, found) -> found.filter { Taste.allows(it) && met.add(Taste.songKey(it.title, it.artist)) }.take(3) }
+        val radio = PlaylistSuggestions.pick(saved.shuffled().ifEmpty { Smart.top(played, 40).shuffled() }, heard = known + near.flatMap { it.songs }) {
             YtMusicRepository.radio(it).getOrNull()?.let(Taste::mix)
         }
+        val picks = ((0 until 3).flatMap { i -> more.mapNotNull { it.getOrNull(i) } } + radio).distinctBy { it.videoId }
         if (identity != listenerKey()) return
         // Offline, the last rows are still good ones. With nothing left to go on there is nothing to stand behind them.
         if (picks.isEmpty() && near.isEmpty() && (saved.isNotEmpty() || played.isNotEmpty())) return

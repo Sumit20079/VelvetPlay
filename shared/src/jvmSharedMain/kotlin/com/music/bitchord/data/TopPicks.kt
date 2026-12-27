@@ -11,6 +11,7 @@ import com.music.bitchord.data.model.ArtistRef
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.velvet.Taste
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
@@ -149,12 +150,14 @@ object TopPicks {
             .filter { it.startsWith(ARTIST_PREFIX) }
             .map { it.removePrefix(ARTIST_PREFIX) }
             .toSet()
-        val ranked = rankArtists(history, local.artists, learned, local.playlistArtists)
+        // What they said counts for as much as a shelf full of somebody's songs, and nobody they want less of is put forward.
+        val asked = Taste.asked().mapNotNull { artist -> artist.id?.let { ArtistRef(name = artist.name, browseId = it) to SAVED_CAP } }
+        val ranked = rankArtists(history, local.artists, learned, local.playlistArtists + asked).filter { Taste.welcomes(it.name) }
         // Drawing from the whole pool, freshest-first, is the discovery half:
         // an artist on the last row sits behind every artist that wasn't.
         val picked = withPlaylistArtist(
             selectArtists(ranked.take(ARTIST_POOL), ARTISTS, recentArtists, random),
-            local.playlistArtists.map { it.first },
+            (local.playlistArtists.map { it.first } + asked.map { it.first }).filter { Taste.welcomes(it.name) }.distinctBy { it.browseId },
             recentArtists,
             random,
         )
