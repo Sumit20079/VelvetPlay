@@ -97,7 +97,7 @@ fun PageTop(
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
             Box(Modifier.fillMaxWidth().height(pictureHeight).grown(id).underBar(picture).melt(.42f)) {
                 if (picture == null) {
-                    Glow(title, Modifier.matchParentSize())
+                    Scene(title, Modifier.matchParentSize())
                     Icon(icon, null, Modifier.align(Alignment.Center).size(96.dp), Color.White.copy(alpha = .55f))
                 } else {
                     // The cover it grew out of holds the place until the large one is here.

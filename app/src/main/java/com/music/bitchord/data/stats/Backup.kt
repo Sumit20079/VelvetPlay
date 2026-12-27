@@ -132,8 +132,9 @@ object Backup {
             "That backup was written by a newer version of Velvet Play"
         }
 
-        ListeningStats.importAll(file.listening)
+        // First, as it is the one that can still find the file damaged.
         AppSettings.importPrefs(file.settings.mapValues { it.value.decoded() })
+        ListeningStats.importAll(file.listening)
         // Shares AppSettings' preference file, so it has already been
         // overwritten by the line above — it just doesn't know yet.
         SearchHistory.reload()

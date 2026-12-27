@@ -11,6 +11,18 @@ import org.junit.Test
 
 class PartyQueueMoveTest {
 
+    /** Both sides are cut the same way, whatever either still holds of what was played before. */
+    @Test
+    fun aPartyIsToldOfTheLastFewSongsPlayed() {
+        assertEquals(0, partyWindowStart(-1))
+        assertEquals(0, partyWindowStart(MAX_PARTY_PAST))
+        assertEquals(290, partyWindowStart(290 + MAX_PARTY_PAST))
+        val phone = List(400) { "s$it" }
+        val party = phone.drop(37)
+        fun told(queue: List<String>) = queue.indexOf("s300").let { queue.subList(partyWindowStart(it), it + 26) }
+        assertEquals(told(phone), told(party))
+    }
+
     @Test
     fun partyTrackKeepsAutoplaySectionMetadataOnTheWire() {
         val encoded = Json.encodeToString(PartyTrack.serializer(), PartyTrack("A", fromAutoplay = true))

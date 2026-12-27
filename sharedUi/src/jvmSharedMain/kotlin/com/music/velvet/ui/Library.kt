@@ -229,7 +229,7 @@ private fun Saved(hung: Hung, modifier: Modifier, onClick: () -> Unit, onLongPre
         Box(Modifier.spot(spot)) {
             val shape = if (hung.round) CircleShape else RoundedCornerShape(30.dp)
             if (item.thumbnailUrl == null) {
-                Glow(item.title, Modifier.fillMaxWidth().aspectRatio(1f).clip(shape))
+                Scene(item.title, Modifier.fillMaxWidth().aspectRatio(1f).clip(shape))
             } else {
                 Cover(item.thumbnailUrl, 544, Modifier.fillMaxWidth().aspectRatio(1f), shape)
             }

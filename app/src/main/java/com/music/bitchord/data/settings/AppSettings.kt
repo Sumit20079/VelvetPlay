@@ -1,5 +1,6 @@
 package com.music.bitchord.data.settings
 
+import android.util.Log
 import com.music.bitchord.data.model.HomeLayout
 import com.music.bitchord.data.webdav.update
 import com.music.bitchord.ui.components.VideoThumbnails
@@ -1102,7 +1103,12 @@ object AppSettings {
             context,
             likedTitle = context.getString(com.music.bitchord.R.string.auto_liked),
         )
-        readAll()
+        // Settings that can't be read would stop the app from ever opening again. Starting over is the lesser loss.
+        try { readAll() } catch (e: ClassCastException) {
+            Log.w("BitChord", "settings unreadable, starting over", e)
+            replaceWith(emptyMap())
+            readAll()
+        }
         watchConnection(context)
     }
 
@@ -2634,6 +2640,18 @@ object AppSettings {
      */
     fun importPrefs(values: Map<String, Any?>) {
         if (!this::prefs.isInitialized) return
+        val before = prefs.all
+        replaceWith(values)
+        // A damaged file can hold words where a number belongs. Read here, that costs a
+        // failed restore; read at the next start, it would cost the app.
+        try { reload() } catch (e: ClassCastException) {
+            replaceWith(before)
+            reload()
+            throw IllegalArgumentException("That backup is damaged. Nothing was changed.", e)
+        }
+    }
+
+    private fun replaceWith(values: Map<String, Any?>) {
         val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
         prefs.edit().apply {
             clear()
@@ -2650,7 +2668,6 @@ object AppSettings {
                 }
             }
         }.apply()
-        reload()
     }
 
     /**

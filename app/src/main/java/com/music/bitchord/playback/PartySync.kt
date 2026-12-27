@@ -760,7 +760,7 @@ class PartySync(
 
         val rawTrackIndex = rawLocalItems.indexOfFirst { it.mediaId == track.videoId }
         val localItems = if (rawTrackIndex >= 0) {
-            val pastAndCurrent = rawLocalItems.subList(0, rawTrackIndex + 1)
+            val pastAndCurrent = rawLocalItems.subList(partyWindowStart(rawTrackIndex), rawTrackIndex + 1)
             val upcoming = rawLocalItems.subList(rawTrackIndex + 1, rawLocalItems.size)
                 .filter { it.queueTier != QueueTier.CONTEXT }
             pastAndCurrent + upcoming
@@ -789,8 +789,12 @@ class PartySync(
             emptyList()
         }
 
-        val partyIds = party.queue.items.map(PartyTrack::videoId)
-        val partySignatures = party.queue.items.map { it.videoId to it.fromAutoplay }
+        // The same stretch of the party's queue as was taken of this phone's: what was played
+        // long ago is nobody's business any more, and sent along it grew past what one message holds.
+        val partyStart = partyWindowStart(partyQueueIndexOf(party.queue, party.playback, track.videoId))
+        val partyItems = party.queue.items.drop(partyStart)
+        val partyIds = partyItems.map(PartyTrack::videoId)
+        val partySignatures = partyItems.map { it.videoId to it.fromAutoplay }
         if (party.playback.track?.videoId != track.videoId && clampedIds.size == 1 && upcomingPartyTracks.isNotEmpty()) {
             val toPreserve = upcomingPartyTracks
                 .filterNot { it.fromAutoplay }
@@ -815,7 +819,7 @@ class PartySync(
             }
 
             if (singleMove != null && singleMove.fromIndex > trackIndex && singleMove.toIndex > trackIndex) {
-                ListenTogether.queueMove(singleMove.fromIndex, singleMove.toIndex, singleMove.videoId)
+                ListenTogether.queueMove(partyStart + singleMove.fromIndex, partyStart + singleMove.toIndex, singleMove.videoId)
                 queueControls++
             } else {
                 val countToTake = clampedIds.size
@@ -1152,6 +1156,12 @@ internal data class QueueMoveDelta(
     val toIndex: Int,
     val videoId: String,
 )
+
+/** How many songs already played a party is told of, for its back button. */
+internal const val MAX_PARTY_PAST = 10
+
+/** Where the stretch of a queue that a party is told of starts, when [index] is playing. */
+internal fun partyWindowStart(index: Int): Int = (index - MAX_PARTY_PAST).coerceAtLeast(0)
 
 /**
  * Detects if [newList] is the result of moving exactly one item in [oldList].

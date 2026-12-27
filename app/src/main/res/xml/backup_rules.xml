@@ -9,6 +9,8 @@
    because they hold the same credentials in cleartext.
 -->
 <full-backup-content>
+    <!-- The sign-in pages' browser, whose cookies are the Google login itself. -->
+    <exclude domain="root" path="app_webview/" />
     <exclude domain="sharedpref" path="bitchord_auth.xml" />
     <exclude domain="sharedpref" path="bitchord_auth_plain.xml" />
     <exclude domain="sharedpref" path="bitchord_sources.xml" />

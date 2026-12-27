@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
+import com.music.velvet.trouble
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +64,7 @@ fun SpotifyLibraryScreen(
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     var playlists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(cookie) {
@@ -74,7 +77,7 @@ fun SpotifyLibraryScreen(
         error = null
         runCatching { SpotifyLibrary.playlists() }
             .onSuccess { playlists = it }
-            .onFailure { error = it.message }
+            .onFailure { error = context.getString(it.trouble()) }
         loading = false
     }
 

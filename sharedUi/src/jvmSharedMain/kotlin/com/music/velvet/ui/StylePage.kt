@@ -91,8 +91,9 @@ fun StylePage(
                 val on = letters == Style.lettering
                 val ink = if (on) tint.deep else Color.White
                 Column(
-                    Modifier.weight(1f).tap { haptics.play(Haptic.Select); Style.wear(letters) }.raised(RoundedCornerShape(24.dp), if (on) tint.accent else Color.White.copy(alpha = .08f)).padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    Modifier.weight(1f).tap { haptics.play(Haptic.Select); Style.wear(letters) }.raised(RoundedCornerShape(24.dp), if (on) tint.accent else Color.White.copy(alpha = .08f)).height(88.dp),
+                    Arrangement.Center,
+                    Alignment.CenterHorizontally,
                 ) {
                     Text("Aa", color = ink, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = face(letters), fontWeight = FontWeight.W800))
                     Text(stringResource(letters.label), color = ink.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium.copy(fontFamily = face(letters)), maxLines = 1, overflow = TextOverflow.Ellipsis)

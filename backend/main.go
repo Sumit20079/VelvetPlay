@@ -798,14 +798,13 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(config.WebSocketMaxBytes)
 	_ = conn.SetReadDeadline(time.Now().Add(time.Duration(config.ConnectionIdleMs) * time.Millisecond))
 
-	p.Lock()
-	p.MarkConnected(member, true)
-	p.Unlock()
-
-	sc := hubInst.Attach(p.Code, member.MemberId, conn)
-
 	// Send welcome frame
 	p.Lock()
+	// Under the party's lock with the socket it goes by, here and where one ends:
+	// a phone changing networks opens its new socket before the old one is gone,
+	// and the old one ending must not mark it away.
+	sc := hubInst.Attach(p.Code, member.MemberId, conn)
+	p.MarkConnected(member, true)
 	welcome := map[string]interface{}{
 		"type":     protocol.FrameWelcome,
 		"you":      member.ToWire(),
@@ -820,15 +819,19 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 	// Read loop
 	defer func() {
-		hubInst.Detach(p.Code, member.MemberId, sc)
 		_ = sc.Close()
 
 		p.Lock()
-		p.MarkConnected(member, false)
+		current := hubInst.Detach(p.Code, member.MemberId, sc)
+		if current {
+			p.MarkConnected(member, false)
+		}
 		mFrame := membersFrame(p)
 		p.Unlock()
 
-		hubInst.Broadcast(p.Code, mFrame, "")
+		if current {
+			hubInst.Broadcast(p.Code, mFrame, "")
+		}
 	}()
 
 	for {

@@ -1,5 +1,8 @@
 package com.music.velvet
 
+import androidx.compose.foundation.layout.FlowRow
+import com.music.bitchord.data.model.TopPickMood
+import com.music.velvet.ui.Scene
 import com.music.velvet.ui.WakePage
 import com.music.velvet.ui.WakeRing
 import com.music.velvet.ui.WakeSongs
@@ -192,6 +195,10 @@ class ShotTest {
     @Test fun videoSideways() = shot("video-sideways", w = 915, h = 412) { OldPlayerShot(SONGS[4].copy(isVideo = true), 915, 412) }
 
     @Test fun home() = shot("home") { HomeShot() }
+    @Test fun homeOffline() = shot("home-offline", w = 360, h = 800) { HomeShot(offline = true) }
+    @Test fun scenes() = shot("scenes", w = 720, h = 720) {
+        FlowRow(maxItemsInEachRow = 4) { for (name in listOf("Energy", "Focus", "Relax", "Sleep", "Party", "Love", "Morning", "Chill", "Work", "Weekend", "Party mix", "Made for you", "velvet", "Evening", "Romance", "Old songs")) Scene(name, Modifier.size(180.dp)) }
+    }
     @Test fun homeLong() = shot("home-long", h = 2300) { HomeShot() }
 
     @Test fun album() = shot("album") { PageShot(artist = false) }
@@ -463,10 +470,10 @@ private fun row(title: String, vararg at: Int, layout: ShelfLayout = ShelfLayout
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeShot(private: Boolean = false, sky: SkyCard? = null, month: String? = null) = Themed(SONGS[1]) {
+private fun HomeShot(private: Boolean = false, sky: SkyCard? = null, month: String? = null, offline: Boolean = false) = Themed(SONGS[1]) {
     Box(Modifier.fillMaxSize().velvetPage()) {
         Home(
-            state = UiState.Success(
+            state = if (offline) UiState.Error("Couldn't connect. Check your internet and try again.") else UiState.Success(
                 listOf(
                     row("Recents", 1, 0, 2, 5, 7, 6, 3, 4, layout = ShelfLayout.LIST),
                     row("On repeat", 1, 4, 0, 6).copy(moreBrowseId = Smart.REPEAT.id),
@@ -479,9 +486,9 @@ private fun HomeShot(private: Boolean = false, sky: SkyCard? = null, month: Stri
                 ),
             ),
             listState = rememberLazyListState(), onItemClick = { _, _ -> }, onItemLongPress = {}, onRetry = {}, refreshing = false, onRefresh = {},
-            pullState = rememberPullToRefreshState(), contentPadding = PaddingValues(top = 80.dp, bottom = 170.dp), signedIn = true, onSignIn = {},
+            pullState = rememberPullToRefreshState(), contentPadding = PaddingValues(top = 80.dp, bottom = 170.dp), signedIn = !offline, onSignIn = {},
             onLoadMore = {}, loadingMore = false, currentSong = SONGS[1], isPlaying = true,
-            topPicks = listOf(
+            topPicks = if (offline) listOf(TopPick(TopPickKind.MOOD, mood = TopPickMood.FOCUS)) else listOf(
                 TopPick(TopPickKind.FEATURED_ARTIST, "Paper Boats and other tides", "Arko Dutta, Mitali Sen, Riverline", "Arko Dutta", images = listOf(cover("boat"), cover("rain"), cover("bird"))),
                 TopPick(TopPickKind.PERSONAL_STATION),
             ),

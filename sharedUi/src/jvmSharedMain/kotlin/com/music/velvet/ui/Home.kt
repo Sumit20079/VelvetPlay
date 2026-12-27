@@ -1,5 +1,11 @@
 package com.music.velvet.ui
 
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.random.Random
 import com.music.velvet.source
 import com.music.bitchord.sharedui.resources.recap
 import androidx.compose.material.icons.rounded.BarChart
@@ -204,12 +210,14 @@ fun Home(
                     }
                 }
             }
+            // Before the rest, where its button is clear of the bar at the foot of the page.
+            if (state is UiState.Error) item(key = "trouble") {
+                MessageState(state.message, Modifier.padding(top = 18.dp), stringResource(Res.string.retry), onRetry, gap = 0.dp)
+            }
             if (!signedIn && !chipFeed) item(key = "sign-in") { SignInTile(onSignIn) }
             when (state) {
                 is UiState.Loading -> items(3) { ShelfWaiting() }
-                is UiState.Error -> item {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
-                }
+                is UiState.Error -> Unit
                 is UiState.Success -> {
                     if (chipFeed && shelves.isEmpty()) item { MessageState(stringResource(Res.string.home_chip_empty)) }
                     rows(
@@ -324,7 +332,7 @@ private fun Hero(cards: List<HeroCard>, waiting: Boolean, starting: String?, cur
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val height = (maxWidth * 1.3f).coerceAtMost(560.dp)
         if (cards.isEmpty()) {
-            Glow("velvet", Modifier.fillMaxWidth().height(if (waiting) height else 150.dp).melt())
+            Scene("velvet", Modifier.fillMaxWidth().height(if (waiting) height else 150.dp).melt())
             return@BoxWithConstraints
         }
         val pager = rememberPagerState { cards.size }
@@ -359,7 +367,7 @@ private fun HeroPage(card: HeroCard, starting: Boolean, playing: Boolean) {
     val shape = if (apart) RoundedCornerShape(40.dp) else RectangleShape
     Box(Modifier.fillMaxSize().spot(spot).opens(card.opens, spot, 0.dp, art.artworkAt(1080)).longPressMenuClickable(card.onClick, card.onLongPress)) {
         val place = if (apart) Modifier.fillMaxSize().statusBarsPadding().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = HERO_WORDS) else Modifier.fillMaxSize().underBar(art).melt(.4f)
-        if (art == null) Glow(card.title, place.clip(shape)) else Cover(art, 1080, place, shape)
+        if (art == null) Scene(card.title, place.clip(shape)) else Cover(art, 1080, place, shape)
         Row(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 24.dp),
             verticalAlignment = Alignment.Bottom,
@@ -402,26 +410,57 @@ private fun HeroPage(card: HeroCard, starting: Boolean, playing: Boolean) {
     }
 }
 
-/** Something to look at where there is no picture: soft light, in colours of its own that [seed] decides. */
+/** Something to look at where there is no picture: a sun or a moon over hills, peaks or the sea. Which, and when, [seed] decides. */
 @Composable
-fun Glow(seed: String, modifier: Modifier = Modifier) {
-    val colors = remember(seed) {
-        val hue = (seed.hashCode() and 0x7fffffff) % 360
-        fun at(turn: Int, light: Float) = Color.hsl(((hue + turn) % 360).toFloat(), .58f, light)
-        listOf(at(0, .27f), at(38, .52f), at(312, .44f), at(64, .66f))
-    }
-    Box(
-        modifier.drawBehind {
-            drawRect(colors[0])
-            fun light(color: Color, x: Float, y: Float, r: Float) = drawRect(
-                Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), Offset(size.width * x, size.height * y), size.maxDimension * r),
-            )
-            light(colors[2], .08f, .3f, .62f)
-            light(colors[1], .9f, .16f, .6f)
-            light(colors[3], .62f, -.06f, .34f)
-        },
-    )
+fun Scene(seed: String, modifier: Modifier = Modifier) {
+    Spacer(modifier.drawWithCache {
+        val dice = Random(seed.hashCode())
+        val hue = dice.nextInt(360)
+        fun shade(turn: Int, strength: Float, light: Float) = Color.hsl(((hue + turn + 360) % 360).toFloat(), strength, light)
+        val (w, h) = size
+        val land = dice.nextInt(3)
+        val sun = Offset(w * (.3f + dice.nextFloat() * .4f), h * .36f)
+        val radius = size.minDimension * (.2f + dice.nextFloat() * .06f)
+        val sky = Brush.verticalGradient(listOf(shade(-14, .46f, .17f), shade(16, .5f, .44f)), endY = h * .62f)
+        val glowing = shade(34, .78f, .8f)
+        // From the far one, palest, to the near one, darkest.
+        val ridges = List(if (land == SEA) 1 else 4) { row ->
+            val base = h * (.5f + row * .13f)
+            val tall = h * (.075f - row * .006f)
+            val waves = 1.3f + dice.nextFloat() + row * .35f
+            val from = dice.nextFloat() * 6f
+            Path().apply {
+                moveTo(0f, h)
+                for (step in 0..RIDGE_STEPS) {
+                    val x = step.toFloat() / RIDGE_STEPS
+                    val at = from + x * waves * 6.283f
+                    val rise = when (land) {
+                        SEA -> 0f
+                        PEAKS -> 1.5f * (1f - abs((at / 3.1416f) % 2f - 1f)) + .4f * abs(sin(at * 2.7f)) - .5f
+                        else -> sin(at) + .45f * sin(at * 2.3f + row)
+                    }
+                    lineTo(w * x, base - tall * rise)
+                }
+                lineTo(w, h)
+                close()
+            } to if (land == SEA) shade(-6, .48f, .2f) else shade(-row * 5, .42f, .34f - row * .075f)
+        }
+        val glints = List(if (land == SEA) 9 else 0) { row ->
+            val wide = radius * (1.9f - row * .16f) * (.55f + dice.nextFloat() * .45f)
+            Offset(sun.x + (dice.nextFloat() - .5f) * radius * .5f, h * (.53f + row * .05f)) to wide
+        }
+        onDrawBehind {
+            drawRect(sky)
+            drawCircle(glowing, radius, sun)
+            for ((path, colour) in ridges) drawPath(path, colour)
+            for ((at, wide) in glints) drawLine(glowing.copy(alpha = .55f), at - Offset(wide / 2, 0f), at + Offset(wide / 2, 0f), h * .008f, StrokeCap.Round)
+        }
+    })
 }
+
+private const val PEAKS = 1
+private const val SEA = 2
+private const val RIDGE_STEPS = 72
 
 @Composable
 fun Pill(label: String, on: Boolean = false, icon: ImageVector? = null, onClick: () -> Unit) {

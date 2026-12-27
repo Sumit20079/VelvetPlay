@@ -1,6 +1,7 @@
 package com.music.bitchord.ui
 
 import kotlinx.coroutines.awaitAll
+import com.music.velvet.trouble
 import com.music.velvet.HomeRows
 import com.music.velvet.Smart
 import com.music.velvet.ui.guessFrom
@@ -3429,7 +3430,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     setSongs(UiState.Success(soFar.map { it.asPendingSong() }))
                 }
             }.getOrElse {
-                setSongs(UiState.Error(it.message ?: text(R.string.failed)))
+                setSongs(UiState.Error(it.friendly()))
                 return@launch
             }
             if (tracks.isEmpty()) {
@@ -4238,12 +4239,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadHome()
     }
 
-    private fun Throwable.friendly(): String = when {
-        message?.contains("resolve host", true) == true ||
-            message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
-        message?.contains("401") == true || message?.contains("403") == true ->
-            text(R.string.youtube_request_rejected)
-        else -> message ?: text(R.string.something_went_wrong)
+    private fun Throwable.friendly(): String {
+        Log.w("BitChord", "told as trouble", this)
+        return text(trouble())
     }
 
     private fun text(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)

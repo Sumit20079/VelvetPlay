@@ -137,6 +137,11 @@ func (p *PlaybackState) touch(memberId *string) {
 }
 
 func (p *PlaybackState) touchQueue(memberId *string) {
+	// Every growth of the queue ends here, so here is where its past is kept short.
+	if drop := p.QueueIndex - config.MaxPlayedQueue; drop > 0 {
+		p.Queue = append([]*Track(nil), p.Queue[drop:]...)
+		p.QueueIndex -= drop
+	}
 	p.QueueSeq++
 	p.UpdatedBy = memberId
 	p.UpdatedAtMs = clock.NowMs()

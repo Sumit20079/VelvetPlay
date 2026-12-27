@@ -627,3 +627,89 @@ func TestLeavingEndsTheSocketsControl(t *testing.T) {
 		t.Fatalf("a member who left still paused the party")
 	}
 }
+
+// joinedSocket makes a party and returns a way to open its host's socket.
+func joinedSocket(t *testing.T, ts *httptest.Server) (code string, dial func() *websocket.Conn) {
+	t.Helper()
+	b, _ := json.Marshal(map[string]string{"userId": "u1", "deviceId": "d1", "displayName": "Host"})
+	res, err := http.Post(ts.URL+"/api/parties", "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var made struct{ Code, Token string }
+	_ = json.NewDecoder(res.Body).Decode(&made)
+	return made.Code, func() *websocket.Conn {
+		ws, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(ts.URL, "http")+"/ws/parties/"+made.Code, http.Header{"Authorization": {"Bearer " + made.Token}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = ws.Close() })
+		return ws
+	}
+}
+
+// A phone moving from Wi-Fi to mobile data opens a second socket before the first is gone.
+func TestChangingNetworksIsNotLeaving(t *testing.T) {
+	ts := setupTestServer()
+	defer ts.Close()
+	code, dial := joinedSocket(t, ts)
+	first, second := dial(), dial()
+	_ = first.SetReadDeadline(time.Now().Add(3 * time.Second))
+	for {
+		if _, _, err := first.ReadMessage(); err != nil {
+			break // The server let go of the old one.
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	state := func() (connected, empty bool) {
+		p := store.Find(code)
+		p.Lock()
+		defer p.Unlock()
+		return p.Host().Connected, p.EmptySinceMs != nil
+	}
+	if connected, empty := state(); !connected || empty {
+		t.Fatalf("still here on the new socket, but connected=%v empty=%v", connected, empty)
+	}
+	_ = second.Close()
+	time.Sleep(200 * time.Millisecond)
+	if connected, empty := state(); connected || !empty {
+		t.Fatalf("gone for good, but connected=%v empty=%v", connected, empty)
+	}
+}
+
+func TestLongQueueKeepsTheSocketAndItsPastIsCutShort(t *testing.T) {
+	ts := setupTestServer()
+	defer ts.Close()
+	code, dial := joinedSocket(t, ts)
+	ws := dial()
+	const played = 100
+	queue := make([]map[string]interface{}, played+26)
+	for i := range queue {
+		queue[i] = map[string]interface{}{"videoId": fmt.Sprintf("abcdefgh%03d", i), "title": strings.Repeat("গান ", 10), "artist": "Arijit Singh", "thumbnailUrl": "https://lh3.googleusercontent.com/" + strings.Repeat("x", 100), "durationMs": 262000}
+	}
+	send := func(frame map[string]interface{}) {
+		frame["type"] = protocol.FrameControl
+		if err := ws.WriteJSON(frame); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(map[string]interface{}{"action": protocol.ActionSetTrack, "track": queue[played]})
+	send(map[string]interface{}{"action": protocol.ActionSetQueue, "queue": queue, "queueIndex": played})
+	_ = ws.SetReadDeadline(time.Now().Add(3 * time.Second))
+	for {
+		var f map[string]interface{}
+		if err := ws.ReadJSON(&f); err != nil {
+			t.Fatalf("let go of over a long queue: %v", err)
+		}
+		if f["type"] == protocol.FrameQueue {
+			break
+		}
+	}
+	p := store.Find(code)
+	p.Lock()
+	defer p.Unlock()
+	pb := p.Playback
+	if pb.QueueIndex != config.MaxPlayedQueue || len(pb.Queue) != config.MaxPlayedQueue+26 || pb.Queue[pb.QueueIndex].VideoId != pb.Track.VideoId {
+		t.Fatalf("index %d of %d, on %s", pb.QueueIndex, len(pb.Queue), pb.Queue[pb.QueueIndex].VideoId)
+	}
+}

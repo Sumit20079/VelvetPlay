@@ -249,6 +249,7 @@ const val ACTION_TOGGLE_FAVORITE = "com.music.bitchord.action.TOGGLE_FAVORITE"
 
 /** Session command used by the media notification's and the 4×1 widget's Shuffle button. */
 const val ACTION_TOGGLE_SHUFFLE = "com.music.bitchord.action.TOGGLE_SHUFFLE"
+private const val ACTION_CLOSE = "com.music.velvet.action.CLOSE"
 
 /** Session actions exposed to Android Auto for the track that is playing. */
 const val ACTION_START_STATION = "com.music.bitchord.action.START_STATION"
@@ -1109,6 +1110,7 @@ class PlaybackService : MediaLibraryService() {
     private val favoriteCommand = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
     private val autoplayCommand = SessionCommand(ACTION_TOGGLE_AUTOPLAY, Bundle.EMPTY)
     private val shuffleCommand = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
+    private val closeCommand = SessionCommand(ACTION_CLOSE, Bundle.EMPTY)
     private val startStationCommand = SessionCommand(ACTION_START_STATION, Bundle.EMPTY)
     private val partyStartCommand = SessionCommand(ACTION_PARTY_START, Bundle.EMPTY)
     private val partyLeaveCommand = SessionCommand(ACTION_PARTY_LEAVE, Bundle.EMPTY)
@@ -1499,6 +1501,10 @@ class PlaybackService : MediaLibraryService() {
         // pause on — the queue simply runs out and the timer is spent.
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_IDLE) crossfade?.cancelAutoMixVisual()
+            else if (closed) {
+                closed = false
+                setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_AFTER_STOP_OR_ERROR)
+            }
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
@@ -2704,7 +2710,11 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Favorite and Shuffle: the only actions shown on the phone notification. */
+    /**
+     * Favorite, and Close on the phone or Shuffle in the car: the phone's card has room for two,
+     * and closing it is what can't be done from inside the app. Not in a party, which would only
+     * start the music again.
+     */
     private fun notificationButtons(forCar: Boolean = false): List<CommandButton> {
         val liked = isLiked(player?.currentMediaItem)
         // The icon constant tells controllers like Android Auto what the button
@@ -2718,6 +2728,13 @@ class PlaybackService : MediaLibraryService() {
             .setSlots(CommandButton.SLOT_OVERFLOW)
             .setDisplayName(getString(if (liked) R.string.remove_from_liked else R.string.like))
             .build()
+        if (!forCar && !ListenTogether.state.value.inParty) {
+            return listOfNotNull(
+                favorite,
+                CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_float_close)
+                    .setSessionCommand(closeCommand).setSlots(CommandButton.SLOT_OVERFLOW).setDisplayName(getString(R.string.close)).build(),
+            )
+        }
         val shuffleEnabled = QueueShuffle.enabled.value
         val shuffle = CommandButton.Builder(
             if (shuffleEnabled) {
@@ -9450,17 +9467,33 @@ class PlaybackService : MediaLibraryService() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        if (AppSettings.stopOnTaskRemoved.value) {
-            crossfade?.cancelAutoMixVisual()
-            // A receiver left playing with nothing on the phone to drive it
-            // would run out its few queued tracks and stop on its own anyway;
-            // better to say so now than leave the TV on a casting screen.
-            if (castPlayback.active) CastController.disconnect(resumeHere = false)
-            // Both, or a swipe-away mid-crossfade leaves the outgoing track
-            // playing on its own out of a service that is on its way out.
-            eachPlayer { it.stop() }
-            stopSelf()
+        if (AppSettings.stopOnTaskRemoved.value) close()
+    }
+
+    /** From [close] until music is asked for again. */
+    private var closed = false
+
+    /** Stops the music and takes its card away. The queue is kept for the next time. */
+    private fun close() {
+        // A stopped player's card is otherwise kept for ten minutes, empty.
+        closed = true
+        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
+        crossfade?.cancelAutoMixVisual()
+        // A receiver left playing with nothing on the phone to drive it
+        // would run out its few queued tracks and stop on its own anyway;
+        // better to say so now than leave the TV on a casting screen.
+        if (castPlayback.active) CastController.disconnect(resumeHere = false)
+        player?.let {
+            saveQueueSnapshot(it)
+            savePlaybackState(it)
         }
+        // Both, or a close mid-crossfade leaves the outgoing track
+        // playing on its own out of a service that is on its way out.
+        eachPlayer {
+            it.pause()
+            it.stop()
+        }
+        stopSelf()
     }
 
 
@@ -10446,6 +10479,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(clearBoundedContextCommand)
                 .add(autoplayCommand)
                 .add(shuffleCommand)
+                .add(closeCommand)
                 .add(startStationCommand)
                 .add(partyStartCommand)
                 .add(partyLeaveCommand)
@@ -10520,6 +10554,7 @@ class PlaybackService : MediaLibraryService() {
                 ACTION_CLEAR_BOUNDED_CONTEXT -> clearBoundedContext()
                 ACTION_TOGGLE_AUTOPLAY -> toggleAutoplayFromNotification()
                 ACTION_TOGGLE_SHUFFLE -> toggleShuffleFromSession()
+                ACTION_CLOSE -> close()
                 ACTION_START_STATION -> startStationFromSession()
                 ACTION_PARTY_START -> startPartyFromCar()
                 ACTION_PARTY_LEAVE -> leavePartyFromCar()
@@ -10579,6 +10614,11 @@ class PlaybackService : MediaLibraryService() {
                 params?.extras?.getBoolean("android.service.media.extra.RECENT") == true ||
                 params?.extras?.getBoolean("androidx.media.MediaBrowserCompat.EXTRA_RECENT") == true
 
+            // What the phone would make of the answer is a card that outlives the music, with a
+            // Close button that doesn't: it is only taken away if there is nothing to resume.
+            if (isRecent && browser.packageName == "com.android.systemui") {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_NOT_SUPPORTED))
+            }
             val rootId = if (isRecent) MEDIA_RESUME_ID else MEDIA_ROOT_ID
             // The car's size hint only ever raises the cover size. Android Auto sends its own
             // key (BrowserIconSize, 196 on a head unit), which undershoots the tiles it draws
@@ -10607,7 +10647,7 @@ class PlaybackService : MediaLibraryService() {
                 .setExtras(rootExtras)
                 .setRecent(isRecent)
                 .build()
-            // System UI asks for the recent root at boot; it needs nothing from the network.
+            // A recent root needs nothing from the network.
             if (!isRecent) scope.launch(Dispatchers.IO) {
                 try {
                     cachedHomeFeed()
