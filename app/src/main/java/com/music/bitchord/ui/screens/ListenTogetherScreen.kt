@@ -157,6 +157,9 @@ fun ListenTogetherScreen(
     var maxMembers by remember { mutableIntStateOf(5) }
     var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
+    // Said only once it takes long enough to be wondered about.
+    var waking by remember { mutableStateOf(false) }
+    LaunchedEffect(connectionState) { waking = false; if (connectionState == ServerConnectionState.Checking) { delay(2_500); waking = true } }
 
     // Hoisted so a sheet can be *animated* away rather than dropped out of the
     // composition, which is the only way one sheet can hand over to another:
@@ -484,7 +487,13 @@ fun ListenTogetherScreen(
         if (!state.inParty) {
             PartyLanding(
                 avatarUrl = ListenTogether.myAvatarUrl(),
-                enabled = signedIn && ListenTogether.hasServer && !busy,
+                enabled = signedIn && ListenTogether.hasServer && !busy && connectionState != ServerConnectionState.Offline,
+                note = when {
+                    connectionState == ServerConnectionState.Offline -> stringResource(R.string.party_unreachable)
+                    waking -> stringResource(R.string.party_waking)
+                    else -> null
+                },
+                onRetry = { ListenTogether.refreshServerHealth(showChecking = true) }.takeIf { connectionState == ServerConnectionState.Offline },
                 // The last attempt's message does not belong on the next one.
                 onCreate = {
                     failure = null
@@ -539,7 +548,9 @@ fun ListenTogetherScreen(
         // applies to, why it greys out, what becomes of a half-typed address
         // when the page is scrolled away from. Behind a row there is nothing
         // half-typed to explain — the same shape as the ListenBrainz token.
-        SettingsGroup(
+        //
+        // Shown only to somebody who has one: there to be taken out again.
+        if (customServer.isNotBlank()) SettingsGroup(
             header = stringResource(R.string.listen_together_custom_server),
             footer = stringResource(R.string.listen_together_custom_server_footer),
         ) {

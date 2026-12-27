@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -197,6 +200,9 @@ internal fun PartyLanding(
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Why it takes a while, or why it can't be done now. */
+    note: String? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -248,6 +254,13 @@ internal fun PartyLanding(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        AnimatedVisibility(note != null) {
+            // Kept while it folds away.
+            val last = remember { mutableStateOf("") }
+            if (note != null) last.value = note
+            Text(last.value, Modifier.padding(top = 10.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        }
+        if (onRetry != null) TextButton(onRetry) { Text(stringResource(R.string.party_retry), style = MaterialTheme.typography.titleMedium) }
     }
 }
 

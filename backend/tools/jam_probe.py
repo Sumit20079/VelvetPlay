@@ -7,8 +7,7 @@ app sends `queueAdd` and never looks at the answer -- an `error` frame only
 lands in a log line -- so every refusal here is a silent "AutoPlay did nothing"
 on somebody's phone.
 
-Usage: python jam_probe.py [server]   (default: the LISTEN_TOGETHER_SERVER in
-local.properties). Creates real parties on it; the server sweeps them once
+Usage: python jam_probe.py [server]   (default: one running on this computer). Creates real parties on it; the server sweeps them once
 everybody disconnects.
 """
 
@@ -20,7 +19,7 @@ import uuid
 import websockets
 from urllib.request import Request, urlopen
 
-DEFAULT_SERVER = "https://bitchord-67v8.onrender.com"
+DEFAULT_SERVER = "http://localhost:8000"
 
 
 def post(url, body):
@@ -269,4 +268,5 @@ async def main():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

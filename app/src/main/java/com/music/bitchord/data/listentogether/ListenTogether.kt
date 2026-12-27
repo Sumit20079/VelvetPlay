@@ -452,7 +452,8 @@ object ListenTogether {
     }
 
     const val CUSTOM_SERVER_TIMEOUT_MS = 6_000L
-    const val DEFAULT_SERVER_TIMEOUT_MS = 30_000L
+    /** It sleeps when nobody has used it for a while, and takes about a minute to wake. */
+    const val DEFAULT_SERVER_TIMEOUT_MS = 90_000L
 
     private var isScreenActive: Boolean = false
     private var healthMonitorJob: Job? = null
@@ -463,15 +464,8 @@ object ListenTogether {
 
     fun setScreenActive(active: Boolean) {
         isScreenActive = active
-        if (active && !shouldSkipIdleProbe(
-                screenActive = true,
-                connectionLive = _state.value.connection == Connection.LIVE,
-                inParty = _state.value.code != null,
-                metered = runCatching { AppSettings.meteredConnection.value }.getOrNull(),
-            )
-        ) {
-            refreshServerHealth(showChecking = false)
-        }
+        // On mobile data too: this one request is what wakes the server up.
+        if (active && _state.value.connection != Connection.LIVE) refreshServerHealth(showChecking = false)
     }
 
     /**
@@ -590,6 +584,8 @@ object ListenTogether {
     fun refreshServerHealth(showChecking: Boolean = false) {
         val now = clock.nowMs()
         if (!showChecking && now - lastHealthProbeMs < HEALTH_MIN_GAP_MS) return
+        // One that is waiting for the server to wake is not helped by starting over.
+        if (!showChecking && activeResolutionJob?.isActive == true) return
         lastHealthProbeMs = now
         scope.launch {
             val (job, _) = resolutionMutex.withLock {

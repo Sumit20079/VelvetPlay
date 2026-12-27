@@ -4240,22 +4240,8 @@ private fun BitChordApp(
                                                 maxLines = 1,
                                             )
                                         }
-                                        ServerConnectionState.Checking -> {
-                                            Text(
-                                                text = stringResource(R.string.listen_together_server_checking),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                        ServerConnectionState.Offline -> {
-                                            Text(
-                                                text = stringResource(R.string.listen_together_server_offline_dash),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.error,
-                                                maxLines = 1,
-                                            )
-                                        }
+                                        // The page itself says so.
+                                        ServerConnectionState.Checking, ServerConnectionState.Offline -> Unit
                                     }
                                 }
                             }
