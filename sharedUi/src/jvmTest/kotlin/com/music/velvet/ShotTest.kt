@@ -288,10 +288,15 @@ class ShotTest {
     @Test fun buds() {
         @Composable fun card(content: @Composable () -> Unit) = Themed(SONGS[2]) { Column(Modifier.fillMaxSize().background(LocalTint.current.mid).padding(16.dp), Arrangement.spacedBy(14.dp)) { content() } }
         shot("buds", h = 960) { card {
-            HeadphoneCard(Charge(85, 90, 60), Noise.CANCEL, false, false, false, true, "Bass Booster", {}, {}, {}, {})
-            HeadphoneCard(Charge(whole = 80), null, false, false, true, false, "Off", {}, {}, {}, {})
-            HeadphoneCard(Charge(), null, false, false, false, false, "Off", {}, {}, {}, null)
-            HeadphoneCard(Charge(15, 90), Noise.HEAR, false, true, false, false, "Off", {}, {}, {}, {})
+            HeadphoneCard(Charge(85, 90, 60), Noise.CANCEL, true, true, false, true, false, false, true, "Bass Booster", {}, {}, {}, {})
+            HeadphoneCard(Charge(whole = 80), null, false, false, false, false, false, true, false, "Off", {}, {}, {}, {})
+            HeadphoneCard(Charge(), null, false, false, false, false, false, false, false, "Off", {}, {}, {}, null)
+            HeadphoneCard(Charge(15, 90), Noise.HEAR, true, true, false, true, true, false, false, "Off", {}, {}, {}, {})
+        } }
+        shot("buds-asking", h = 960) { card {
+            HeadphoneCard(Charge(whole = 100), Noise.CANCEL, true, true, true, false, false, false, false, "Off", {}, {}, {}, {})
+            HeadphoneCard(Charge(), null, true, true, true, false, false, false, false, "Off", {}, {}, {}, {})
+            HeadphoneCard(Charge(100, 100), Noise.CANCEL, true, true, false, true, false, false, false, "Off", {}, {}, {}, {})
         } }
     }
     @Test fun `fun`() {

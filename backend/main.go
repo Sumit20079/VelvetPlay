@@ -639,184 +639,58 @@ type invitePageData struct {
 var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BitChord Listen Together - Party {{.Code}}</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            background-color: #0b0b0e;
-            color: #f3f3f7;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-        }
-        .container {
-            background: rgba(22, 22, 30, 0.85);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 28px;
-            max-width: 440px;
-            width: 100%;
-            padding: 36px 28px;
-            text-align: center;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 40px rgba(124, 77, 255, 0.1);
-        }
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(124, 77, 255, 0.15);
-            color: #b388ff;
-            font-size: 13px;
-            font-weight: 600;
-            padding: 6px 14px;
-            border-radius: 9999px;
-            margin-bottom: 20px;
-            letter-spacing: 0.5px;
-        }
-        .badge-dot {
-            width: 8px;
-            height: 8px;
-            background: #00e676;
-            border-radius: 50%;
-            box-shadow: 0 0 8px #00e676;
-        }
-        .badge-dot.offline {
-            background: #ff5252;
-            box-shadow: 0 0 8px #ff5252;
-        }
-        h1 {
-            font-size: 24px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            letter-spacing: -0.5px;
-        }
-        .subtitle {
-            color: #9e9ea7;
-            font-size: 15px;
-            line-height: 1.5;
-            margin-bottom: 28px;
-        }
-        .code-box {
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 18px;
-            padding: 16px 20px;
-            margin-bottom: 28px;
-        }
-        .code-label {
-            font-size: 12px;
-            color: #71717a;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            margin-bottom: 6px;
-        }
-        .code-val {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 32px;
-            font-weight: 800;
-            letter-spacing: 6px;
-            color: #ffffff;
-        }
-        .now-playing {
-            font-size: 14px;
-            color: #d1d1d6;
-            margin-top: 10px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .btn {
-            display: block;
-            width: 100%;
-            padding: 16px 24px;
-            background: linear-gradient(135deg, #7c4dff 0%, #3d5afe 100%);
-            color: #ffffff;
-            font-size: 16px;
-            font-weight: 600;
-            text-decoration: none;
-            border-radius: 16px;
-            border: none;
-            cursor: pointer;
-            transition: transform 0.15s ease, opacity 0.15s ease;
-            box-shadow: 0 8px 24px rgba(124, 77, 255, 0.35);
-        }
-        .btn:hover {
-            transform: translateY(-1px);
-            opacity: 0.95;
-        }
-        .btn:active {
-            transform: scale(0.98);
-        }
-        .footer-note {
-            margin-top: 24px;
-            font-size: 13px;
-            color: #71717a;
-            line-height: 1.5;
-        }
-        .footer-note a {
-            color: #b388ff;
-            text-decoration: none;
-        }
-        .footer-note a:hover {
-            text-decoration: underline;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{if .IsActive}}Join the party{{else}}This party is over{{end}} | Velvet Play</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Listen to the same song at the same time.">
+<meta name="theme-color" content="#0c141a">
+<meta property="og:title" content="Join my party on Velvet Play"><meta property="og:description" content="Listen to the same song at the same time.">
+<meta property="og:image" content="https://sumit20079.github.io/VelvetPlay/share.jpg">
+<link rel="icon" href="https://sumit20079.github.io/VelvetPlay/icon.png">
+<style>
+@font-face{font-family:Anek;src:url(https://sumit20079.github.io/VelvetPlay/fonts/anek-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Anek;src:url(https://sumit20079.github.io/VelvetPlay/fonts/anek-800.woff2) format("woff2");font-weight:800;font-display:swap}
+:root{--bg:#0c141a;--ink:#fff;--soft:#b7c6d0;--fill:#ffffff1a;--accent:#b9d8ee;--on:#0c141a}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg);color:var(--ink);font-family:Anek,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{min-height:100svh;max-width:460px;margin:auto;padding:max(40px,env(safe-area-inset-top)) 20px 28px;display:flex;flex-direction:column}
+h1{font-size:clamp(34px,10vw,46px);line-height:1.08;font-weight:800}
+p{font-size:19px;line-height:1.4;color:var(--soft);margin-top:10px}
+.code{margin-top:26px;padding:26px 16px;border-radius:36px;background:var(--fill);text-align:center;font-size:clamp(40px,13vw,58px);line-height:1;font-weight:800;letter-spacing:.12em;text-indent:.12em}
+.song{color:var(--ink);overflow-wrap:anywhere}
+.song b{display:block;font-size:23px;line-height:1.2;font-weight:800}
+.song span{color:var(--accent)}
+a{color:var(--accent);-webkit-tap-highlight-color:transparent}
+.go{margin-top:auto;display:flex;align-items:center;justify-content:center;height:66px;border-radius:28px;background:var(--accent);color:var(--on);font-size:20px;font-weight:800;text-decoration:none}
+.go:active{opacity:.8}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.note{text-align:center;font-size:16px;margin-top:14px}
+.gap{height:26px;flex:none}
+</style>
 </head>
 <body>
-    <div class="container">
-        {{if .IsActive}}
-            <div class="badge">
-                <span class="badge-dot"></span>
-                <span>Listen Together • {{.MemberCount}} in party</span>
-            </div>
-            <h1>Join the Music Party</h1>
-            <p class="subtitle">Opening BitChord to sync playback in real time.</p>
-            <div class="code-box">
-                <div class="code-label">Party Code</div>
-                <div class="code-val">{{.Code}}</div>
-                {{if .CurrentSongTitle}}
-                    <div class="now-playing">🎵 {{.CurrentSongTitle}} - {{.CurrentSongArtist}}</div>
-                {{end}}
-            </div>
-            <a id="joinBtn" href="{{.IntentURI}}" class="btn">Join Party in BitChord</a>
-            <p class="footer-note">
-                Didn’t open automatically? Tap the button above.<br>
-                Don't have BitChord yet? <a href="https://github.com/kushagrasinghx/BitChord/releases" target="_blank" rel="noopener">Download it here</a>.
-            </p>
-            <script>
-                var intentUri = {{.IntentURI}};
-                var deepLink = {{.SafeDeepLink}};
-                function launch() {
-                    if (/Android/i.test(navigator.userAgent)) {
-                        window.location.href = intentUri;
-                    } else {
-                        window.location.href = deepLink;
-                    }
-                }
-                setTimeout(launch, 100);
-            </script>
-        {{else}}
-            <div class="badge">
-                <span class="badge-dot offline"></span>
-                <span>Party Inactive</span>
-            </div>
-            <h1>Party Not Found</h1>
-            <p class="subtitle">This party code has expired or does not exist on this server.</p>
-            <div class="code-box">
-                <div class="code-label">Party Code</div>
-                <div class="code-val" style="color: #a1a1aa;">{{.Code}}</div>
-            </div>
-            <p class="footer-note">
-                Please ask the host for a new invite link or check your server configuration.
-            </p>
-        {{end}}
-    </div>
+<main>
+{{if .IsActive}}
+<h1>Join the party</h1>
+<p>{{if gt .MemberCount 1}}{{.MemberCount}} people are listening together.{{else}}Your friend is waiting for you.{{end}}</p>
+<div class="code">{{.Code}}</div>
+{{if .CurrentSongTitle}}<p class="song"><b>{{.CurrentSongTitle}}</b><span>{{.CurrentSongArtist}}</span></p>{{end}}
+<div class="gap"></div>
+<a class="go" id="go" href="{{.IntentURI}}">Join in Velvet Play</a>
+<p class="note" id="note">Don't have it yet? <a href="https://sumit20079.github.io/VelvetPlay/">Get it free</a>, then type this code.</p>
+<script>
+// Opened by itself once, without the way to the download page, so that nobody is sent off before they have seen the code.
+if(/Android/i.test(navigator.userAgent)) setTimeout(function(){ location.href={{.SafeDeepLink}} },150);
+else { document.getElementById('go').hidden=true; document.getElementById('go').style.display='none'; document.getElementById('note').textContent='Velvet Play is an Android app. Open this link on an Android phone to join.' }
+</script>
+{{else}}
+<h1>This party is over</h1>
+<p>Or the code isn't right. Ask your friend for a new link.</p>
+<div class="gap"></div>
+<a class="go" href="https://sumit20079.github.io/VelvetPlay/">Go to Velvet Play</a>
+{{end}}
+</main>
 </body>
 </html>`))
 
@@ -864,8 +738,8 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deepLink := fmt.Sprintf("bitchord://party/%s?server=%s", url.PathEscape(code), url.QueryEscape(origin))
-	intentURI := fmt.Sprintf("intent://party/%s?server=%s#Intent;scheme=bitchord;end", url.PathEscape(code), url.QueryEscape(origin))
+	deepLink := fmt.Sprintf("velvetplay://party/%s?server=%s", url.PathEscape(code), url.QueryEscape(origin))
+	intentURI := fmt.Sprintf("intent://party/%s?server=%s#Intent;scheme=velvetplay;package=io.github.sumit20079.velvetplay;S.browser_fallback_url=https%%3A%%2F%%2Fsumit20079.github.io%%2FVelvetPlay%%2F;end", url.PathEscape(code), url.QueryEscape(origin))
 
 	currentSongTitle := ""
 	currentSongArtist := ""
