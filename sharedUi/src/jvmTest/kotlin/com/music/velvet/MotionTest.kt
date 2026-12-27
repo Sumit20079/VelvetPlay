@@ -1,5 +1,14 @@
 package com.music.velvet
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import com.music.velvet.ui.Dock
+import com.music.velvet.ui.DockTab
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.music.velvet.ui.tap
 import androidx.compose.foundation.layout.Box
@@ -152,5 +161,40 @@ class MotionTest {
             androidx.compose.foundation.lazy.LazyRow(state = state) { items(6) { Box(Modifier.size(140.dp, 120.dp)) } }
         }
         return { state.firstVisibleItemIndex * 140 + state.firstVisibleItemScrollOffset }
+    }
+
+    private fun dock(then: Hand.(at: () -> Int, taps: () -> Int) -> Unit) {
+        var at by mutableStateOf(0); var again = 0
+        Hand {
+            Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+                Dock(listOf(DockTab(0, "Home", Icons.Rounded.Home), DockTab(4, "Search", Icons.Rounded.Search), DockTab(3, "Library", Icons.Rounded.Home)), at, { at = it }, { again++ }, null, false, false, { 0f }, {}, {})
+            }
+        }.apply { frames(30); then({ at }, { again }) }
+    }
+    private val row = 755f
+
+    @Test fun theCapsuleOpensWhereItIsLetGo() = dock { at, again ->
+        swipe(Offset(90f, row), Offset(12f, 0f), 9); frames(60)
+        assertEquals(4, at(), "one place along")
+        swipe(Offset(200f, row), Offset(20f, 0f), 12); frames(60)
+        assertEquals(3, at(), "and to the end")
+        swipe(Offset(330f, row), Offset(-30f, 0f), 12); frames(60)
+        assertEquals(0, at(), "and all the way back")
+        assertEquals(0, again(), "none of that was a tap")
+    }
+
+    @Test fun theCapsuleLetGoWhereItWasStays() = dock { at, again ->
+        swipe(Offset(90f, row), Offset(6f, 0f), 5); frames(60)
+        assertEquals(0, at()); assertEquals(0, again())
+    }
+
+    @Test fun placesAreStillTapped() = dock { at, again ->
+        swipe(Offset(330f, row), Offset(0f, 0f), 1); frames(60)
+        assertEquals(3, at())
+        swipe(Offset(330f, row), Offset(0f, 0f), 1); frames(60)
+        assertEquals(1, again(), "the lit one again")
+        // Sliding from a place that isn't lit is not taking hold of the capsule.
+        swipe(Offset(60f, row), Offset(12f, 0f), 10); frames(60)
+        assertEquals(3, at())
     }
 }

@@ -61,6 +61,8 @@ private const val TAG = "BitChord"
 @Composable
 fun YtMusicLoginScreen(
     mode: WebSessionMode,
+    /** The account chosen from the phone's own list, whose password is all that is left to ask. */
+    email: String? = null,
     /** Cookie snapshot to install before opening an existing account's channel picker. */
     initialCookie: String? = null,
     onCaptured: (CapturedSession) -> Unit,
@@ -121,7 +123,7 @@ fun YtMusicLoginScreen(
                 }
 
                 webView = this
-                loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
+                loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL + email?.let { "&Email=" + android.net.Uri.encode(it) }.orEmpty() else "$MUSIC_ORIGIN/")
             }
         },
         onRelease = { it.destroy() },

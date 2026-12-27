@@ -1764,4 +1764,29 @@
     <string translatable="false" name="month_story_detail">What you played, ready to share</string>
     <string translatable="false" name="play_around">Play around</string>
     <string translatable="false" name="month_few">Play a few more songs this month first</string>
+    <string translatable="false" name="video_start">When a song is a music video</string>
+    <string translatable="false" name="start_at_once">Play at once</string>
+    <string translatable="false" name="start_at_once_detail">The sound starts straight away, under the cover. You may hear talking or an intro, and lyrics may not line up.</string>
+    <string translatable="false" name="start_clean">Wait for the clean audio version</string>
+    <string translatable="false" name="start_clean_detail">Lyrics line up and there is no talking. A song can stay silent for up to 5 seconds first.</string>
+    <string translatable="false" name="start_video">Show the video</string>
+    <string translatable="false" name="start_video_detail">Plays the video with its picture. Uses more data.</string>
+    <string translatable="false" name="video_start_footer">Some songs only exist on YouTube as a video. Velvet Play looks for their audio versions ahead of time and remembers them, so most of them start clean either way.</string>
+    <string translatable="false" name="station_starting">Starting %1$s</string>
+    <string translatable="false" name="station_own">YouTube is slow. Playing your own songs first.</string>
+    <string translatable="false" name="float_off">Floating lyrics are off. Turn them on again from the song’s ⋯ menu.</string>
+    <string translatable="false" name="floating_is_on">On. Tap to turn off.</string>
+    <string translatable="false" name="floating_is_off">Off. Tap to turn on.</string>
+    <string translatable="false" name="another_account">Another account</string>
+    <string translatable="false" name="wake">Wake up</string>
+    <string translatable="false" name="wake_detail">An alarm that plays your song and starts quietly.</string>
+    <string translatable="false" name="wake_more">%1$d more minutes</string>
+    <string translatable="false" name="wake_stop">Stop</string>
+    <string translatable="false" name="wake_later">Snoozed alarm</string>
+    <string translatable="false" name="wake_again">Rings again at %1$s</string>
+    <string translatable="false" name="wake_up_now">I’m up</string>
+    <string translatable="false" name="wake_song">Pick a song</string>
+    <string translatable="false" name="takes">Other versions</string>
+    <string translatable="false" name="loop">Repeat a part</string>
+    <string translatable="false" name="loop_need">Play this song first.</string>
 </resources>

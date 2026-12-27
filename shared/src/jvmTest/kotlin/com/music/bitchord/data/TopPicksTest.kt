@@ -126,4 +126,21 @@ class TopPicksTest {
         )
         assertEquals(listOf(null, "Coldplay"), kept.map { it.artistName })
     }
+
+    /** For some songs YouTube has a station of nothing but videos, and leaving them all out left nothing to play. */
+    @Test
+    fun aStationOfVideosStillPlays() {
+        fun row(n: Int, video: Boolean) = Song("$video$n", "T$n", "A", null, isVideo = video)
+        val videos = List(50) { row(it, true) }
+        assertEquals(videos, YtMusicRepository.heard(videos))
+        assertEquals(51, YtMusicRepository.heard(videos + row(1, false)).size)
+        val songs = List(20) { row(it, false) }
+        assertEquals(songs, YtMusicRepository.heard(videos + songs))
+    }
+
+    @Test
+    fun aFileOnThePhoneStartsNoStation() {
+        assertEquals(false, TopPicks.onYouTube(Song("content://media/external/audio/media/22", "T", "A", null)))
+        assertEquals(true, TopPicks.onYouTube(Song("dQw4w9WgXcQ", "T", "A", null)))
+    }
 }

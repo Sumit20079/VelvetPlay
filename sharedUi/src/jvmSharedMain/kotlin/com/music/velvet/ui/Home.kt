@@ -1,5 +1,8 @@
 package com.music.velvet.ui
 
+import com.music.velvet.source
+import com.music.bitchord.sharedui.resources.recap
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.AutoAwesome
 import com.music.bitchord.sharedui.resources.mini
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -85,7 +88,6 @@ import com.music.bitchord.ui.components.RowMoreButton
 import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.screens.ReplayYearBadge
-import com.music.bitchord.ui.screens.ReplayYearButton
 import com.music.bitchord.ui.screens.cardText
 import com.music.bitchord.ui.screens.localizeShelfTitle
 import com.music.bitchord.ui.screens.playingItemMatcher
@@ -127,7 +129,8 @@ fun Home(
     /** Null while they are being worked out, or when they are switched off. */
     topPicks: List<TopPick>?,
     listenerName: String?,
-    onTopPickClick: (TopPick, String) -> Unit,
+    /** A card's cover was tapped: its page. The words are its title and the line under it. */
+    onTopPickClick: (TopPick, String, String) -> Unit,
     onTopPickLongPress: (TopPick) -> Unit,
     /** Null leaves the moods out. */
     onMoodClick: ((TopPickMood, String) -> Unit)?,
@@ -150,6 +153,12 @@ fun Home(
     /** The month that can be looked back on, if one is ready. */
     month: String? = null,
     onMonth: () -> Unit = {},
+    /** A card's play button. Pressed while its own music plays, it pauses it. */
+    onTopPickPlay: (TopPick, String, String) -> Unit = onTopPickClick,
+    onItemPlay: (ShelfItem, String) -> Unit = onItemClick,
+    onSkyPlay: (SkyCard) -> Unit = onSky,
+    /** The [source] of the card whose music is on its way. */
+    starting: String? = null,
 ) {
     val chipFeed = selectedChip != null
     val shelves = (state as? UiState.Success)?.data.orEmpty()
@@ -167,8 +176,11 @@ fun Home(
                     val picks = topPicks.takeIf { layout.isVisible(HomeLayout.TOP_PICKS) }
                     Box {
                         Hero(
-                            cards = listOfNotNull(sky?.takeIf { it.songs.isNotEmpty() }?.let { card -> HeroCard(null, card.now(), card.title(), card.songs.map { it.artist.substringBefore(",") }.distinct().take(3).joinToString(", "), card.songs.mapNotNull { it.thumbnailUrl }.distinct().take(3), { onSky(card) }, {}) }) +
-                                heroCards(picks, shelves, listenerName, onTopPickClick, onTopPickLongPress, onItemClick, onItemLongPress),
+                            cards = listOfNotNull(sky?.takeIf { it.songs.isNotEmpty() }?.let { card -> HeroCard(null, card.now(), card.title(), card.songs.map { it.artist.substringBefore(",") }.distinct().take(3).joinToString(", "), card.songs.mapNotNull { it.thumbnailUrl }.distinct().take(3), SKY, { onSky(card) }, {}, { onSkyPlay(card) }) }) +
+                                heroCards(picks, shelves, listenerName, onTopPickClick, onTopPickLongPress, onItemClick, onItemLongPress, onTopPickPlay, onItemPlay),
+                            starting = starting,
+                            current = currentSong,
+                            isPlaying = isPlaying,
                             waiting = state is UiState.Loading || topPicks == null,
                         )
                         if (onPrivateOff != null) PrivateStrip(Modifier.padding(start = 12.dp, end = 12.dp, top = contentPadding.calculateTopPadding()), onPrivateOff)
@@ -184,7 +196,7 @@ fun Home(
                     ) {
                         if (!chipFeed) Pill(radioLabel, icon = Icons.Rounded.Radio, onClick = onRadio)
                         if (month != null && !chipFeed) Pill(stringResource(Res.string.mini, month), true, Icons.Rounded.AutoAwesome, onMonth)
-                        replayYear?.takeUnless { chipFeed }?.let { ReplayYearButton(it, 30.dp) }
+                        replayYear?.takeUnless { chipFeed }?.let { Pill(stringResource(Res.string.recap, (it.year % 100).toString().padStart(2, '0')), icon = Icons.Rounded.BarChart, onClick = it.onOpen) }
                         if (onChipSelect != null) chips.forEach { chip ->
                             val on = chip == selectedChip
                             Pill(chip.title, on = on) { onChipSelect(chip.takeUnless { on }) }
@@ -271,9 +283,15 @@ private class HeroCard(
     val title: String,
     val subtitle: String,
     val images: List<String>,
+    /** What the music it starts is marked as coming from. */
+    val source: String?,
     val onClick: () -> Unit,
     val onLongPress: () -> Unit,
+    val onPlay: () -> Unit,
 )
+
+/** What songs for the weather are marked as coming from. */
+const val SKY = "velvet:sky"
 
 /** What there is to lead with: the picks made for this listener, or the feed's first row before there are any. */
 @Composable
@@ -281,26 +299,28 @@ private fun heroCards(
     picks: List<TopPick>?,
     shelves: List<HomeShelf>,
     listenerName: String?,
-    onPick: (TopPick, String) -> Unit,
+    onPick: (TopPick, String, String) -> Unit,
     onPickLongPress: (TopPick) -> Unit,
     onItem: (ShelfItem, String) -> Unit,
     onItemLongPress: (ShelfItem) -> Unit,
+    onPickPlay: (TopPick, String, String) -> Unit,
+    onItemPlay: (ShelfItem, String) -> Unit,
 ): List<HeroCard> {
     if (!picks.isNullOrEmpty()) {
         return picks.map { pick ->
             val text = cardText(pick, listenerName)
-            HeroCard(null, text.eyebrow, text.title, text.subtitle, pick.images, { onPick(pick, text.title) }, { onPickLongPress(pick) })
+            HeroCard(null, text.eyebrow, text.title, text.subtitle, pick.images, pick.source, { onPick(pick, text.title, text.subtitle.ifBlank { text.eyebrow }) }, { onPickLongPress(pick) }, { onPickPlay(pick, text.title, text.subtitle.ifBlank { text.eyebrow }) })
         }
     }
     val first = shelves.firstOrNull { it.items.isNotEmpty() } ?: return emptyList()
     val name = localizeShelfTitle(first.title)
     return first.items.take(5).map { item ->
-        HeroCard(item.browseId, name, item.title, item.subtitle, listOfNotNull(item.thumbnailUrl), { onItem(item, first.title) }, { onItemLongPress(item) })
+        HeroCard(item.browseId, name, item.title, item.subtitle, listOfNotNull(item.thumbnailUrl), item.browseId ?: item.videoId, { onItem(item, first.title) }, { onItemLongPress(item) }, { onItemPlay(item, first.title) })
     }
 }
 
 @Composable
-private fun Hero(cards: List<HeroCard>, waiting: Boolean) {
+private fun Hero(cards: List<HeroCard>, waiting: Boolean, starting: String?, current: Song?, isPlaying: Boolean) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val height = (maxWidth * 1.3f).coerceAtMost(560.dp)
         if (cards.isEmpty()) {
@@ -308,7 +328,10 @@ private fun Hero(cards: List<HeroCard>, waiting: Boolean) {
             return@BoxWithConstraints
         }
         val pager = rememberPagerState { cards.size }
-        Sideways { HorizontalPager(pager, Modifier.height(height), key = { it }) { page -> HeroPage(cards[page]) } }
+        Sideways { HorizontalPager(pager, Modifier.height(height), key = { it }) { page ->
+            val card = cards[page]
+            HeroPage(card, card.source != null && card.source == starting, isPlaying && card.source != null && (card.source == current?.playbackSourceId || card.source == current?.videoId))
+        } }
         if (cards.size > 1) {
             Row(
                 Modifier.align(Alignment.BottomStart).padding(horizontal = PAGE_GUTTER).height(4.dp),
@@ -327,7 +350,7 @@ private fun Hero(cards: List<HeroCard>, waiting: Boolean) {
 }
 
 @Composable
-private fun HeroPage(card: HeroCard) {
+private fun HeroPage(card: HeroCard, starting: Boolean, playing: Boolean) {
     val tint = LocalTint.current
     val art = card.images.firstOrNull()
     val spot = remember { Spot() }
@@ -335,7 +358,7 @@ private fun HeroPage(card: HeroCard) {
     val apart = Style.worn == Shade.BLACK
     val shape = if (apart) RoundedCornerShape(40.dp) else RectangleShape
     Box(Modifier.fillMaxSize().spot(spot).opens(card.opens, spot, 0.dp, art.artworkAt(1080)).longPressMenuClickable(card.onClick, card.onLongPress)) {
-        val place = if (apart) Modifier.fillMaxSize().statusBarsPadding().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = HERO_WORDS) else Modifier.fillMaxSize().melt(.4f)
+        val place = if (apart) Modifier.fillMaxSize().statusBarsPadding().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = HERO_WORDS) else Modifier.fillMaxSize().underBar(art).melt(.4f)
         if (art == null) Glow(card.title, place.clip(shape)) else Cover(art, 1080, place, shape)
         Row(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 24.dp),
@@ -374,10 +397,7 @@ private fun HeroPage(card: HeroCard) {
                     )
                 }
             }
-            BlockButton(
-                Icons.Rounded.PlayArrow, stringResource(Res.string.play), card.onClick, Modifier.size(72.dp),
-                fill = tint.accent, ink = tint.deep, iconSize = 42.dp, shape = RoundedCornerShape(28.dp),
-            )
+            StartButton(starting, playing, card.onPlay)
         }
     }
 }

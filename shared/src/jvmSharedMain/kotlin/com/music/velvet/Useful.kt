@@ -9,9 +9,9 @@ enum class Packing { LIKED, NEW, CALM, LOUD, TONGUE }
 
 /** A song put by for a trip, as much of it as is needed to fetch it later. */
 @Serializable
-data class Packed(val id: String, val title: String, val artist: String, val art: String? = null, val length: String? = null) {
-    fun song() = Song(videoId = id, title = title, artist = artist, thumbnailUrl = art, durationText = length)
-    companion object { fun of(song: Song) = Packed(song.videoId, song.title, song.artist, song.thumbnailUrl, song.durationText) }
+data class Packed(val id: String, val title: String, val artist: String, val art: String? = null, val length: String? = null, val artistId: String? = null, val albumId: String? = null, val album: String? = null) {
+    fun song() = Song(videoId = id, title = title, artist = artist, thumbnailUrl = art, durationText = length, artistId = artistId, albumId = albumId, albumName = album, localUri = id.takeIf { "://" in it })
+    companion object { fun of(song: Song) = Packed(song.videoId, song.title, song.artist, song.thumbnailUrl, song.durationText, song.artistId, song.albumId, song.albumName) }
 }
 
 object Trip {

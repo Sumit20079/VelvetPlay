@@ -1,5 +1,8 @@
 package com.music.velvet
 
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Lyrics
 import com.music.velvet.ui.WhyDrawer
 import androidx.compose.runtime.produceState
 import com.music.bitchord.data.stats.ListeningStats
@@ -79,7 +82,7 @@ fun GuardHere(play: () -> Unit) {
 
 /** What the playing song's menu has beyond any other's. */
 @Composable
-fun PlayingBlocks(song: Song, onDone: () -> Unit, onWhy: () -> Unit, onMoment: () -> Unit, onSound: () -> Unit, onParty: () -> Unit) {
+fun PlayingBlocks(song: Song, onDone: () -> Unit, onWhy: () -> Unit, onMoment: () -> Unit, onSound: () -> Unit, onParty: () -> Unit, onTakes: () -> Unit, onLoop: () -> Unit) {
     val how by Sound.how.collectAsStateWithLifecycle()
     MenuBlocks {
         MenuBlock(Icons.Rounded.StickyNote2, stringResource(R.string.moment_short), onClick = onMoment)
@@ -91,5 +94,9 @@ fun PlayingBlocks(song: Song, onDone: () -> Unit, onWhy: () -> Unit, onMoment: (
     intros.starts[song.videoId]?.let { seconds ->
         MenuRow(stringResource(R.string.intro_back), Icons.Rounded.FirstPage, { Intros.forget(song); onDone() }, description = stringResource(R.string.intro_back_detail, "%d:%02d".format(seconds / 60, seconds % 60)))
     }
+    MenuRow(stringResource(R.string.takes), Icons.Rounded.LibraryMusic, onTakes)
+    MenuRow(stringResource(R.string.loop), Icons.Rounded.Repeat, onLoop)
+    val floating by Floating.on.collectAsStateWithLifecycle()
+    MenuRow(stringResource(R.string.floating), Icons.Rounded.Lyrics, { Floating.set(!floating) }, description = stringResource(if (floating) R.string.floating_is_on else R.string.floating_is_off))
     MenuRow(stringResource(R.string.driving), Icons.Rounded.DirectionsCar, { onDone(); Driving.start() })
 }

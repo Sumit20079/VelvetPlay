@@ -1127,6 +1127,10 @@ object AppSettings {
         com.music.velvet.TripBag.open()
         com.music.velvet.Weather.open()
         com.music.velvet.MonthStory.open()
+        com.music.velvet.VideoStart.open()
+        com.music.velvet.AlwaysTake.open()
+        com.music.velvet.Waking.open()
+        com.music.velvet.OwnSound.open()
     }
 
     /**

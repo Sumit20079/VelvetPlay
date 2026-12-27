@@ -1,5 +1,18 @@
 package com.music.velvet.ui
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import com.music.bitchord.ui.player.topIsLight
+import com.music.bitchord.sharedui.resources.play
+import com.music.bitchord.sharedui.resources.pause
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.border
 import coil3.PlatformContext
 import androidx.compose.animation.animateColorAsState
@@ -334,4 +347,38 @@ fun BlockButton(
             .raised(shape, fill),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, Modifier.size(iconSize), tint = ink) }
+}
+
+/** Plays what stands beside it: turning while its songs are fetched, and a pause while they play. */
+@Composable
+fun StartButton(starting: Boolean, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier.size(72.dp)) {
+    val tint = LocalTint.current
+    Box(modifier.tap(onClick = onClick).raised(RoundedCornerShape(28.dp), tint.accent), Alignment.Center) {
+        if (starting) CircularProgressIndicator(Modifier.size(30.dp), tint.deep, 4.dp)
+        else PlayGlyph(playing, stringResource(if (playing) Res.string.pause else Res.string.play), Modifier.size(38.dp), tint.deep)
+    }
+}
+
+/** The covers that reach up under the phone's status bar, and whether its icons can still be read over them. */
+object UnderBar {
+    internal val bright = mutableStateMapOf<Any, Unit>()
+
+    /** Set while the clock and the battery stand on something light, and have to be dark. */
+    val light: Boolean get() = bright.isNotEmpty()
+}
+
+/** For a cover that starts at the very top of the screen. */
+@Composable
+fun Modifier.underBar(url: String?): Modifier {
+    val context = LocalPlatformContext.current
+    val key = remember { Any() }
+    val light by produceState(false, url) { value = url != null && topIsLight(context, url) }
+    var under by remember { mutableStateOf(false) }
+    val bar = WindowInsets.statusBars.getTop(LocalDensity.current)
+    LaunchedEffect(light, under) { if (light && under) UnderBar.bright[key] = Unit else UnderBar.bright.remove(key) }
+    DisposableEffect(key) { onDispose { UnderBar.bright.remove(key) } }
+    return onGloballyPositioned {
+        val seen = it.boundsInWindow()
+        under = seen.top <= bar / 2 && seen.bottom > bar && seen.width > it.size.width / 2
+    }
 }

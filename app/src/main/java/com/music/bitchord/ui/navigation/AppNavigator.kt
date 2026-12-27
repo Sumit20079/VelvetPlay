@@ -43,6 +43,10 @@ sealed interface AppRoute {
     data class Ringtone(val song: Song) : Own
     data class Tidy(val browseId: String, val title: String) : Own
     data object Dark : Own
+    data object Wake : Own
+    data object WakeSong : Own
+    data class Takes(val of: Song) : Own
+    data class Songs(val from: com.music.velvet.Station) : Own
     data object Logo : Own
     data object Drive : Own
     data object Trip : Own

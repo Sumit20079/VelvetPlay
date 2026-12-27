@@ -34,6 +34,10 @@ class FunTest {
         for (q in round) { assertEquals(4, q.answers.distinct().size); assertTrue(q.song in q.answers) }
         assertEquals("Title number 1", Guess.short(songs[0]))
         assertNull(Guess.questions(songs.take(5)))
+        // Files on the phone only where there is too little else.
+        val files = List(9) { Song("content://media/$it", "File $it", "Me", null, localUri = "content://media/$it") }
+        assertTrue(Guess.questions(songs + files, Random(1))!!.all { Guess.sendable(it.song) })
+        assertTrue(Guess.questions(songs.take(3) + files, Random(1))!!.any { !Guess.sendable(it.song) })
     }
 
     @Test fun answersKeepToOneLanguageWhereTheyCan() {

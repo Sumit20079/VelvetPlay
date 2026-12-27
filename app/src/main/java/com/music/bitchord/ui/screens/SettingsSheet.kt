@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.rounded.Alarm
+import com.music.velvet.VideoStart
 import com.music.velvet.BestMix
 import com.music.velvet.MonthStory
 import androidx.compose.material.icons.rounded.Star
@@ -1166,19 +1168,13 @@ fun SettingsScreen(
                     onClick = onCustomizeHome,
                 )
             }
-            val replaceVideosTitle = stringResource(R.string.prefer_music_only)
+            val replaceVideosTitle = stringResource(R.string.video_start)
             row(replaceVideosTitle, "video", "audio", "music video", "convert", "song", "replace", "track") {
                 SettingsRow(
                     icon = SfIcons.Video,
                     title = replaceVideosTitle,
-                    subtitle = stringResource(R.string.prefer_music_only_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = preferMusicOnly,
-                            onCheckedChange = AppSettings::setPreferMusicOnly,
-                        )
-                    },
-                    onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
+                    value = stringResource(VideoStart.now(preferMusicOnly).title),
+                    onClick = { onOpenChoice(SettingsChoiceKind.VIDEO_START) },
                 )
             }
             val hideRecentsTitle = stringResource(R.string.hide_recents)
@@ -2411,6 +2407,8 @@ private inline fun SettingsGroupScope.listeningRows(noinline onOpen: (AppRoute) 
         val on by SpeakerGuard.on.collectAsStateWithLifecycle()
         SettingRow(guardTitle, Icons.Rounded.VolumeOff, stringResource(R.string.speaker_guard_detail), checked = on, onCheck = SpeakerGuard::set)
     }
+    val wakeTitle = stringResource(R.string.wake)
+    row(wakeTitle, "alarm", "morning", "clock", "sleep") { SettingRow(wakeTitle, Icons.Rounded.Alarm, stringResource(R.string.wake_detail), onClick = { onOpen(AppRoute.Wake) }) }
     val floatTitle = stringResource(R.string.floating)
     val floating by Floating.on.collectAsStateWithLifecycle()
     row(floatTitle, "words", "overlay", "bubble") {
@@ -2660,6 +2658,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
+    VIDEO_START(R.string.video_start),
 }
 
 /** Looks for a newer version when tapped, and says what came of it. */
@@ -2796,6 +2795,17 @@ fun SettingsChoicePage(
                     // volume to the DAC, at full scale.
                     if (mode == BitPerfectMode.OFF) AppSettings.setBitPerfectMode(mode) else onConfirmBitPerfect(mode)
                 }
+            }
+
+            SettingsChoiceKind.VIDEO_START -> {
+                val audioFirst by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = VideoStart.entries,
+                    selected = VideoStart.now(audioFirst),
+                    label = { stringResource(it.title) },
+                    detail = { stringResource(it.detail) },
+                    footer = stringResource(R.string.video_start_footer),
+                ) { start -> VideoStart.choose(start); onChosen() }
             }
 
             SettingsChoiceKind.FONT -> {

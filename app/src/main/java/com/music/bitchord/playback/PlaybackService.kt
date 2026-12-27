@@ -1,5 +1,9 @@
 package com.music.bitchord.playback
 
+import com.music.velvet.LoopPart
+import com.music.velvet.AlwaysTake
+import com.music.velvet.VideoStart
+import com.music.velvet.AudioVersions
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -2275,6 +2279,7 @@ class PlaybackService : MediaLibraryService() {
         observeDiscord()
         watchSleepTimer()
         watchBestParts()
+        watchLoop()
         val restored = if (PartyPersonalQueueStash.hasStash()) {
             val stashed = PartyPersonalQueueStash.load()
             PartyPersonalQueueStash.clear()
@@ -4883,6 +4888,7 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         com.music.velvet.Intros.began(mediaItem?.mediaId)
         com.music.velvet.BestMix.began(mediaItem?.mediaId)
+        AlwaysTake.began(mediaItem?.mediaId)
         val intro = com.music.velvet.BestMix.startOf(mediaItem?.mediaId) ?: com.music.velvet.Intros.startOf(mediaItem?.mediaId)
         if (intro > 0 && !alreadyAudible && exoPlayer.currentPosition < 2_000 && !ListenTogether.state.value.inParty) exoPlayer.seekTo(intro)
         // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
@@ -7736,6 +7742,9 @@ class PlaybackService : MediaLibraryService() {
         warm(upcomingSongs)
     }
 
+    /** How many of the songs coming up have their audio version looked for while there is time. */
+    private val AUDIO_VERSIONS_AHEAD = 3
+
     /** Audio-version lookups running for "Replace music videos with tracks", by video id. */
     private val musicOnlyLookups = HashMap<String, Job>()
 
@@ -7748,9 +7757,11 @@ class PlaybackService : MediaLibraryService() {
      * player. Both end in [onTrackBecameCurrent], which comes back here.
      */
     private fun convertVideosAround(exoPlayer: ExoPlayer) {
+        putTakes(exoPlayer)
         if (!MusicOnlyPlayback.isActive()) return
         if (crossfade?.isTransitioning() == true || versionSwapJob?.isActive == true) return
-        val rows = listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex)
+        val next = exoPlayer.nextMediaItemIndex
+        val rows = (listOf(exoPlayer.currentMediaItemIndex) + (if (next == C.INDEX_UNSET) emptyList() else (next until next + AUDIO_VERSIONS_AHEAD).toList()))
             .filter { it in 0 until exoPlayer.mediaItemCount }
             .distinct()
         MusicOnlyPlayback.forgetExcept(rows.map { exoPlayer.getMediaItemAt(it).mediaId }.toSet())
@@ -7759,6 +7770,13 @@ class PlaybackService : MediaLibraryService() {
             if (!MusicOnlyPlayback.wants(item)) continue
             val video = item.toSong()
             val audio = YtMusicRepository.cachedAudioVersion(video.videoId)
+            if (index == exoPlayer.currentMediaItemIndex && !VideoStart.waits && (audio == null || exoPlayer.isPlaying || exoPlayer.currentPosition > 0L)) {
+                // Its sound starts now and is not swapped for another part-way through.
+                // What it is really a video of is still found, for the next time.
+                MusicOnlyPlayback.settle(video.videoId)
+                if (audio == null) lookUpMusicOnly(video)
+                continue
+            }
             when {
                 audio == null -> lookUpMusicOnly(video)
                 audio.videoId == video.videoId || audio.isVideo -> MusicOnlyPlayback.settle(video.videoId)
@@ -7788,6 +7806,7 @@ class PlaybackService : MediaLibraryService() {
                 // the next queue conversion and a manual switch reuse the row.
                 YtMusicRepository.rememberAudioVersion(video.videoId, audio)
             }
+            YtMusicRepository.cachedAudioVersion(video.videoId)?.takeIf { !it.isVideo && it.videoId != video.videoId }?.let { AudioVersions.note(video.videoId, it) }
             val live = player ?: return@launch
             convertVideosAround(live)
             if (live.isPlaying) prefetchAround(live)
@@ -8123,6 +8142,43 @@ class PlaybackService : MediaLibraryService() {
                     else if (now.currentPosition >= part.last) if (now.hasNextMediaItem()) now.seekToNextMediaItem() else now.pause()
                 }
             }
+        }
+    }
+
+    /** Turns back at the end of the part that is gone over, for as long as there is one. */
+    private fun watchLoop() {
+        scope.launch {
+            LoopPart.part.map { it?.song }.distinctUntilChanged().collectLatest { id ->
+                if (id == null) return@collectLatest
+                // Nothing is to be blended in at the end of a song that isn't going on to the next.
+                val before = player?.repeatMode ?: Player.REPEAT_MODE_OFF
+                player?.repeatMode = Player.REPEAT_MODE_ONE
+                try {
+                    while (true) {
+                        val now = player; val loop = LoopPart.part.value
+                        if (now == null || loop == null) { delay(200); continue }
+                        if (now.currentMediaItem?.mediaId != id) { LoopPart.shut(); break }
+                        val at = now.currentPosition
+                        if (now.isPlaying && at >= loop.endMs) { now.seekTo(loop.startMs); LoopPart.again(); delay(80); continue }
+                        if (at < loop.startMs - 600) { now.seekTo(loop.startMs); delay(80); continue }
+                        delay(((loop.endMs - at) / now.playbackParameters.speed / 2).toLong().coerceIn(12, 150))
+                    }
+                } finally { player?.repeatMode = before }
+            }
+        }
+    }
+
+    /** Songs that are always to be heard as another recording of them become that one before they begin. */
+    private fun putTakes(exoPlayer: ExoPlayer) {
+        if (ListenTogether.state.value.inParty || crossfade?.isTransitioning() == true || versionSwapJob?.isActive == true) return
+        for (index in listOf(exoPlayer.currentMediaItemIndex, exoPlayer.nextMediaItemIndex).filter { it in 0 until exoPlayer.mediaItemCount }.distinct()) {
+            if (index == exoPlayer.currentMediaItemIndex && (exoPlayer.isPlaying || exoPlayer.currentPosition > 0L)) continue
+            val item = exoPlayer.getMediaItemAt(index)
+            val song = item.toSong()
+            val other = AlwaysTake.instead(song) ?: continue
+            exoPlayer.replaceMediaItem(index, QueueShuffle.withQueueMetadata(other.asMusicOnlyOf(song).toMediaItem(), newCanonicalIndex = item.canonicalIndex, newContextCycleId = item.contextCycleId))
+            // Doing so tells of a changed queue, which comes back here for the rest.
+            return
         }
     }
 

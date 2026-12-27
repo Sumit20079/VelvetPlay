@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.velvet.VideoStart
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -37,11 +38,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * so a slow addon cannot delay YouTube's answer; see
  * [ADDON_PREFERENCE_WINDOW_MS].
  *
- * Until a row has its answer its bytes are held above the cache, at
+ * Where the listener chose to wait for the clean version ([VideoStart.CLEAN]),
+ * a row's bytes are held until it has its answer, above the cache, at
  * [holdingFactory], the same way [DirectSourceGate] holds a track at the
  * resolver: above, because a video already on disk would otherwise start at
  * once. The player sits buffering meanwhile, and replacing the row interrupts
  * the loader thread, which ends the wait.
+ *
+ * Otherwise ([VideoStart.AT_ONCE]) nothing is held: a row that comes up before
+ * its answer plays the video's own sound at once, and is left alone after that.
  *
  * A row with no audio version is let go — see [settle] — and plays the video's
  * own sound under its cover. The picture is only ever shown for a video the
@@ -52,7 +57,7 @@ object MusicOnlyPlayback {
     private const val TAG = "BitChord"
 
     /** How long a row waits for its audio version before playing the original music video. */
-    const val ANSWER_TIMEOUT_MS = 15_000L
+    const val ANSWER_TIMEOUT_MS = 5_000L
 
     /**
      * How long YouTube's audio answer waits for a slower addon match before it
@@ -101,8 +106,11 @@ object MusicOnlyPlayback {
      */
     internal fun showsPicture(askedFor: Boolean, audioFirst: Boolean): Boolean = askedFor || !audioFirst
 
+    /** Whether this playback URI must stay silent until its answer is in. Only where the listener chose to wait. */
+    fun holds(uri: Uri): Boolean = VideoStart.waits && owed(uri)
+
     /** Whether this playback URI is a music video still owed its answer. */
-    fun holds(uri: Uri): Boolean {
+    private fun owed(uri: Uri): Boolean {
         if (uri.scheme != "bitchord" || uri.authority != "watch") return false
         // `m` marks a video row, and a row reverted by hand is that exact upload.
         if (uri.getQueryParameter("m") != "1") return false
@@ -112,7 +120,7 @@ object MusicOnlyPlayback {
     }
 
     /** A download has no `bitchord` URI, so it is never converted: it is what's on the device. */
-    fun wants(item: MediaItem): Boolean = item.localConfiguration?.uri?.let(::holds) == true
+    fun wants(item: MediaItem): Boolean = item.localConfiguration?.uri?.let(::owed) == true
 
     /** [videoId] plays as itself: no audio version, or none in time. */
     fun settle(videoId: String) = decide { settled.update { it + videoId } }

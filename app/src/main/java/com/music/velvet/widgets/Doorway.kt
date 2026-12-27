@@ -30,6 +30,7 @@ object Doorway {
     const val HEAR = "hear"
     const val REPLAY = "replay"
     const val DRIVE = "drive"
+    const val WAKE = "wake"
     private const val EXTRA = "velvet.place"
 
     private val _asked = MutableStateFlow<String?>(null)
@@ -62,6 +63,7 @@ fun Doorman(song: Song?, playerUp: Boolean, go: (AppRoute) -> Unit) {
         when (place ?: return@LaunchedEffect) {
             Doorway.HEAR -> go(AppRoute.Hear)
             Doorway.FOCUS -> go(AppRoute.Focus)
+            Doorway.WAKE -> go(AppRoute.Wake)
             Doorway.REPLAY -> go(AppRoute.Replay)
             Doorway.DRIVE -> Driving.start()
             // The last song is only known once the player has been reached.

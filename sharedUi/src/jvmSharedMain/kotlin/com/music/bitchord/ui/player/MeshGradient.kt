@@ -394,6 +394,24 @@ internal suspend fun prefetchArtworkPalette(context: PlatformContext, imageUrl: 
     return palette
 }
 
+/** Whether white can no longer be read over the top edge of the picture at [imageUrl]. */
+internal suspend fun topIsLight(context: PlatformContext, imageUrl: String): Boolean {
+    val bitmap = loadArtworkPaletteBitmap(context, imageUrl) ?: return false
+    return withContext(Dispatchers.Default) {
+        val rows = (bitmap.height / 10).coerceAtLeast(1)
+        val dots = IntArray(bitmap.width * rows)
+        bitmap.readPixels(dots, 0, 0, bitmap.width, rows)
+        // The clock is at one end and the battery at the other: each has to stand on something light.
+        fun shine(of: IntRange): Double {
+            var sum = 0.0; var n = 0
+            for (y in 0 until rows) for (x in of) { val c = dots[y * bitmap.width + x]; sum += .299 * (c shr 16 and 255) + .587 * (c shr 8 and 255) + .114 * (c and 255); n++ }
+            return if (n == 0) 0.0 else sum / n
+        }
+        val third = bitmap.width / 3
+        minOf(shine(0 until third), shine(bitmap.width - third until bitmap.width)) > 150
+    }
+}
+
 private suspend fun loadArtworkPaletteBitmap(context: PlatformContext, imageUrl: String): ImageBitmap? {
     val request = ImageRequest.Builder(context)
         .data(imageUrl)

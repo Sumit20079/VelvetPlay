@@ -1231,10 +1231,16 @@ object YtMusicRepository {
      * built for the listener rather than picked by them.
      */
     suspend fun watchQueue(target: WatchTarget): Result<List<Song>> = call("watch:${target.playlistId}") {
-        InnertubeParser.parseWatchQueue(
-            Innertube.nextPlaylist(target.playlistId, target.videoId, target.params),
-        ).filterNot { it.isVideo }
+        heard(InnertubeParser.parseWatchQueue(Innertube.nextPlaylist(target.playlistId, target.videoId, target.params), preferAudio = true))
     }
+
+    /**
+     * A station without its music videos, unless that would leave next to
+     * nothing: for some songs YouTube only has videos to offer, and a video's
+     * sound is a better answer than silence.
+     */
+    internal fun heard(station: List<Song>): List<Song> = station.filterNot { it.isVideo }.takeIf { it.size >= ENOUGH_AUDIO } ?: station
+    private const val ENOUGH_AUDIO = 10
 
     /**
      * A playlist's tracks as a watch queue, each one as audio where YouTube

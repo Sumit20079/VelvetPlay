@@ -118,6 +118,7 @@ internal fun AudioOutputSheet(
                     accountName = accountName,
                     onSelect = { PlayerPlatform.host.selectAudioOutput(device.id) },
                 )
+                if (device.isActive && cast.connectedName == null && !watch.active) PlayerPlatform.host.outputCard?.invoke(device, onDismiss)
             }
             // One more place to send the music, listed with the others. The
             // receivers behind it are chosen in a popup of their own — there

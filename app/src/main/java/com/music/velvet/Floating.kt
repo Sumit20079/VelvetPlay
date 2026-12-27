@@ -1,5 +1,7 @@
 package com.music.velvet
 
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import android.os.Handler
 import android.os.Looper
 import android.app.Dialog
@@ -103,8 +105,6 @@ object Floating {
     private var played = false
     private var pane: Pane? = null
     private val clock = Handler(Looper.getMainLooper())
-    /** Put away by hand until the next song. */
-    private var shutFor: String? = null
 
     /** Where on the page it was last left. Null until it has been moved. */
     internal var place by mutableStateOf<Offset?>(null)
@@ -139,13 +139,20 @@ object Floating {
         else clock.postDelayed({ this.playing = false; show(context) }, QUIET)
     }
 
-    internal fun shut() { shutFor = _line.value?.song?.videoId; pane?.gone() }
-    internal fun isShut(line: Line) = line.song.videoId == shutFor
+    /** Closed by hand is off, until it is turned on again: a new song is no reason to come back. */
+    internal fun shut(context: Context) {
+        set(false)
+        if (AppSettings.note(TOLD) == null) {
+            AppSettings.note(TOLD, "yes")
+            Toast.makeText(context, R.string.float_off, Toast.LENGTH_LONG).show()
+        }
+    }
+    private const val TOLD = "velvet_float_told"
 
     private fun show(context: Context) {
         val now = _line.value
         val here = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        if (!_on.value || !_over.value || !playing || here || now == null || isShut(now) || (pane?.up != true && !allowed(context))) { pane?.gone(); return }
+        if (!_on.value || !_over.value || !playing || here || now == null || (pane?.up != true && !allowed(context))) { pane?.gone(); return }
         // A phone that won't have the window is no reason to stop the music with it.
         runCatching { (pane ?: Pane(context.applicationContext).also { pane = it }).say(now) }.onFailure { pane = null }
     }
@@ -178,7 +185,7 @@ object Floating {
         init {
             val close = ImageView(context).apply {
                 setImageResource(R.drawable.ic_float_close); scaleType = ImageView.ScaleType.CENTER; setBackgroundColor(0x29FFFFFF); round(this, 18f)
-                contentDescription = context.getString(R.string.float_close); setOnClickListener { shut() }
+                contentDescription = context.getString(R.string.float_close); setOnClickListener { shut(context) }
             }
             val text = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -272,9 +279,9 @@ object Floating {
 fun FloatingHere(up: Boolean, onOpen: () -> Unit) {
     val on by Floating.on.collectAsStateWithLifecycle()
     val line by Floating.line.collectAsStateWithLifecycle()
-    var shut by remember { mutableStateOf<String?>(null) }
     val now = line ?: return
-    if (!on || !up || now.song.videoId == shut || Floating.isShut(now)) return
+    if (!on || !up) return
+    val context = LocalContext.current
     val shape = RoundedCornerShape(38.dp)
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp)) {
         var size by remember { mutableStateOf(IntSize.Zero) }
@@ -290,7 +297,7 @@ fun FloatingHere(up: Boolean, onOpen: () -> Unit) {
                 now.before, now.now, PlayerPlatform.host.rememberRemoteArtworkUrl(now.song),
                 Modifier.fillMaxWidth().then(if (isGlassSupported()) Modifier.liquidGlass(shape, androidx.compose.ui.graphics.Color.Black.copy(alpha = .16f)) else Modifier.raised(shape, LocalTint.current.mid)),
                 { open() },
-            ) { shut = now.song.videoId; Floating.shut() }
+            ) { Floating.shut(context) }
         }
     }
 }

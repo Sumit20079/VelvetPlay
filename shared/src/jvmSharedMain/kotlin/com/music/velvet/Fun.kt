@@ -52,12 +52,17 @@ data class Question(val song: Song, val answers: List<Song>)
 object Guess {
     /** A round out of [songs], best known first. Null where there are too few to choose between. */
     fun questions(songs: List<Song>, random: Random = Random): List<Question>? {
-        val known = songs.filter { it.videoId.length == 11 && it.localUri == null }.distinctBy { Taste.songKey(it.title, it.artist) }.distinctBy { short(it).lowercase() }
+        val each = songs.distinctBy { Taste.songKey(it.title, it.artist) }.distinctBy { short(it).lowercase() }
+        // Files on the phone can't be sent to a friend to guess, so they are for when there is nothing else.
+        val known = each.filter(::sendable).takeIf { it.size >= Round.FEWEST } ?: each
         if (known.size < Round.FEWEST) return null
         // From the best known sixty, so a round isn't the same ten every time.
         val chosen = known.take(60).shuffled(random).take(Round.SONGS)
         return chosen.map { ask(it, known, random) }
     }
+
+    /** Whether a friend could hear it too. */
+    fun sendable(song: Song) = song.videoId.length == 11 && song.localUri == null
 
     /** The questions of a round that was sent, whose songs are [songs]. */
     fun again(songs: List<Song>, random: Random = Random): List<Question> = songs.map { ask(it, songs, random) }

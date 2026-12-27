@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
  * [PlayerPlatform.install] before the player is first drawn.
  */
 interface PlayerHost {
+    /** What can be done with the headphones the music is in, drawn under their row in the output panel. */
+    val outputCard: (@Composable (AudioOutputDevice, onDone: () -> Unit) -> Unit)? get() = null
+
     val settings: PlayerSettingsSource
 
     /** Optional in-process feed; platforms without AutoMix leave it absent. */

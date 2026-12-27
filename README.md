@@ -11,6 +11,10 @@ A free, open-source music player for Android, with no ads. It plays YouTube Musi
 - **Eight players**: Velvet, Vinyl, Cassette, Lyrics first, Minimal, Classic, Quiet and Print. Each works sideways too.
 - **Moments**: leave a note with a song while it plays. It comes back, taped to the cover, when the song does.
 - **Slowed + reverb**: one tap, or your own speed, pitch and room. For one song or all of them.
+- **Wake up with a song**: an alarm that starts quietly, rings without internet, and can bring another loved song every morning.
+- **Other versions**: the original, live, acoustic, remixes and covers of a song in one list, and one to always play.
+- **Repeat a part**: mark a piece of a song and go over it again and again, slower if you like.
+- **A card for your headphones**: their battery, noise control for OnePlus and OPPO earbuds, and an equalizer of their own.
 - **What's this song?** Play it, sing it or hum it.
 - **Real dark modes**: AMOLED black, Midnight, Charcoal and Dim.
 - **Speaker guard**: asks before music comes out loud when your earphones aren't connected.
@@ -48,6 +52,8 @@ It leaves out BitChord's addon servers, downloadable modules and JioSaavn source
 The song finder's fingerprint follows the format worked out by [SongRec](https://github.com/marin-m/SongRec) and [shazamio](https://github.com/shazamio/ShazamIO). Fonts are listed in [FONT-LICENSES.txt](sharedUi/FONT-LICENSES.txt).
 
 Velvet Play is not affiliated with YouTube, Google, Shazam or BitChord.
+
+How OnePlus and OPPO earbuds are spoken to comes from the notes of [QuickBuds](https://github.com/spizganed/QuickBuds) (GPL-3.0).
 
 ## License
 

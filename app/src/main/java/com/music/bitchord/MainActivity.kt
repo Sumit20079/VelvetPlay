@@ -1,5 +1,10 @@
 package com.music.bitchord
 
+import com.music.velvet.LoopPart
+import com.music.bitchord.playback.asMusicOnlyOf
+import com.music.velvet.ownHeading
+import com.music.velvet.Station
+import com.music.velvet.ui.UnderBar
 import com.music.velvet.Weather
 import com.music.velvet.MonthStory
 import com.music.velvet.BestMix
@@ -886,7 +891,8 @@ private fun BitChordApp(
     }
 
     SystemBarIcons(
-        dark = false,
+        // Over a light cover white can't be read. The player has its own dark ground up there.
+        dark = UnderBar.light && !showNowPlaying,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
@@ -1825,47 +1831,97 @@ private fun BitChordApp(
         }
     }
     /**
-     * A Top Picks card: opens the release, or starts the station behind it.
-     *
-     * A station is YouTube Music's own queue for it — the Supermix, the
-     * artist's Mix, a mood playlist's radio — fetched only now, on the tap,
-     * and loaded before the player is touched so a failed request leaves the
-     * current queue playing. It then replaces the queue the way [startRadio]
-     * does, and AutoPlay carries it on past its last track.
+     * Plays what a card stands for, from its first songs on: the rest join the
+     * queue as they arrive. If YouTube is slow about it, songs of the
+     * listener's own play until it answers, and the station follows them.
      */
-    val openTopPick: (TopPick, String) -> Unit = { pick, label ->
-        val browseId = pick.browseId
-        if (pick.kind == TopPickKind.LATEST_RELEASE && browseId != null) {
+    val begin: (Station, Int) -> Unit = begin@{ station, at ->
+        if (refusedByHost()) return@begin
+        val request = ++playRequestGeneration
+        fun marked(songs: List<Song>) = songs.filter { !it.isUnresolvedSpotify && Taste.allows(it) }.map {
+            it.copy(
+                radioName = station.title.takeIf { station.radio },
+                playbackSource = station.title,
+                playbackSourceType = if (station.radio) PlaybackSourceType.HOME else PlaybackSourceType.BROWSE,
+                playbackSourceId = station.source,
+            )
+        }
+        Station.starting.value = station.source
+        scope.launch {
+            var playing = false
+            var own = false
+            suspend fun play(songs: List<Song>, index: Int) {
+                val c = controller ?: return
+                playing = true
+                activeRadioSeed = null
+                c.beginRadioQueue()
+                c.playSongs(songs, index)
+                c.commitRadioQueue()
+                if (Station.starting.value == station.source) Station.starting.value = null
+            }
+            suspend fun playOwn() {
+                val mine = marked(Station.own(viewModel::savedSongs))
+                if (playing || request != playRequestGeneration) return
+                if (mine.isEmpty()) return Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                own = true
+                showQueueNotice(context.getString(R.string.station_own))
+                play(mine, 0)
+            }
+            try {
+                if (station.songs.isNotEmpty()) {
+                    val tapped = station.songs.getOrNull(at)
+                    val songs = marked(station.songs)
+                    play(songs, songs.indexOfFirst { it.videoId == tapped?.videoId }.coerceAtLeast(0))
+                    return@launch
+                }
+                val patience = launch { delay(Station.PATIENCE_MS); playOwn() }
+                station.find().collect { more ->
+                    val have = station.songs.mapTo(HashSet()) { it.videoId }
+                    val new = more.filter { have.add(it.videoId) }
+                    station.songs += new
+                    val songs = marked(new)
+                    if (songs.isEmpty() || request != playRequestGeneration) return@collect
+                    if (!playing) {
+                        patience.cancel()
+                        play(songs, 0)
+                    } else {
+                        val c = controller ?: return@collect
+                        val now = c.currentMediaItem?.toSong()
+                        if (now?.playbackSourceId != station.source) return@collect
+                        val last = (0 until c.mediaItemCount).lastOrNull { !c.getMediaItemAt(it).fromAutoplay } ?: -1
+                        c.addMediaItems((if (own) c.currentMediaItemIndex else last) + 1, songs.map { it.asQueueEntry(QueueTier.CONTEXT).toMediaItem() })
+                        own = false
+                    }
+                }
+                if (!playing) {
+                    patience.cancel()
+                    playOwn()
+                }
+            } finally {
+                if (Station.starting.value == station.source) Station.starting.value = null
+            }
+        }
+    }
+    /** A card's play button: starts it, holds it while it plays, and does nothing more while it is on its way. */
+    val press: (Station) -> Unit = { station ->
+        when (station.source) {
+            player.song?.playbackSourceId -> togglePlayPause()
+            Station.starting.value -> Unit
+            else -> begin(station, 0)
+        }
+    }
+    /** A card's cover: the page of what it plays. */
+    val openTopPick: (TopPick, String, String) -> Unit = { pick, title, subtitle ->
+        val page = pick.browseId.takeIf { pick.kind == TopPickKind.LATEST_RELEASE } ?: pick.artistBrowseId.takeIf { pick.kind == TopPickKind.FEATURED_ARTIST }
+        if (page != null) {
             viewModel.openDetail(
-                browseId = browseId,
+                browseId = page,
                 title = pick.title,
                 subtitle = pick.artistName.orEmpty(),
                 thumbnailUrl = pick.images.firstOrNull(),
             )
-        } else if (controller != null && !refusedByHost()) {
-            val request = ++playRequestGeneration
-            scope.launch {
-                val songs = TopPicks.queue(pick).getOrNull().orEmpty()
-                if (request != playRequestGeneration) return@launch
-                val activeController = controller ?: return@launch
-                if (songs.isEmpty()) {
-                    Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
-                    return@launch
-                }
-                val sourceId = pick.watch?.playlistId ?: pick.mood?.name
-                val station = songs.map {
-                    it.copy(
-                        radioName = label,
-                        playbackSource = label,
-                        playbackSourceType = PlaybackSourceType.HOME,
-                        playbackSourceId = sourceId,
-                    )
-                }
-                activeRadioSeed = null
-                activeController.beginRadioQueue()
-                activeController.playSongs(station, 0)
-                activeController.commitRadioQueue()
-            }
+        } else {
+            navigator.push(AppRoute.Songs(Station.of(pick, title, subtitle)))
         }
     }
     /**
@@ -1875,11 +1931,13 @@ private fun BitChordApp(
      */
     val playMood: (TopPickMood, String) -> Unit = { mood, title ->
         val hints = topPicks?.firstOrNull { it.kind == TopPickKind.MOOD }?.hints
-        openTopPick(
-            if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood),
-            title,
-        )
+        val station = Station.of(if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood), title, "")
+        if (Station.starting.value != station.source) {
+            showQueueNotice(context.getString(R.string.station_starting, title))
+            begin(station, 0)
+        }
     }
+    LaunchedEffect(Unit) { com.music.velvet.OwnSound.equalizer.collect { showNowPlaying = false; navigator.push(AppRoute.Equalizer) } }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
             if (refusedByHost()) return@launch
@@ -3311,6 +3369,22 @@ private fun BitChordApp(
                                         play = { playRadio(it, QueueSource(it.title, PlaybackSourceType.QUEUE)) },
                                         pause = { controller?.pause() },
                                         takeOut = viewModel::takeOut,
+                                        isPlaying = player.isPlaying,
+                                        begin = begin,
+                                        menu = openSongMenu,
+                                        swap = { song, inPlace ->
+                                            val c = controller
+                                            val now = player.song
+                                            if (c != null && now != null && inPlace && !ListenTogether.state.value.inParty) {
+                                                if (now.videoId == song.videoId) togglePlayPause() else {
+                                                    val at = c.currentMediaItemIndex
+                                                    c.replaceMediaItem(at, song.asMusicOnlyOf(now).toMediaItem())
+                                                    c.seekTo(at, 0L)
+                                                    c.play()
+                                                }
+                                            } else playRadio(song, QueueSource(song.title, PlaybackSourceType.SEARCH))
+                                        },
+                                        back = { navigator.pop() },
                                     ),
                                     listPadding,
                                 )
@@ -3660,7 +3734,19 @@ private fun BitChordApp(
                                     replayYear = replayYearBadge,
                                     layout = homeLayout,
                                     sky = Weather.card.collectAsStateWithLifecycle().value,
-                                    onSky = { playAll(it.songs, context.getString(R.string.sky)) },
+                                    onSky = { navigator.push(AppRoute.Songs(Station.of(it, context.getString(R.string.sky)))) },
+                                    onSkyPlay = { press(Station.of(it, context.getString(R.string.sky))) },
+                                    onTopPickPlay = { pick, title, subtitle -> press(Station.of(pick, title, subtitle)) },
+                                    onItemPlay = { item, shelfTitle ->
+                                        val song = shelfSong(item)
+                                        val browseId = item.browseId
+                                        when {
+                                            song != null && song.videoId == player.song?.videoId -> togglePlayPause()
+                                            song != null -> playRadio(song, QueueSource(shelfTitle, PlaybackSourceType.HOME))
+                                            browseId != null -> press(Station.of(item))
+                                        }
+                                    },
+                                    starting = Station.starting.collectAsStateWithLifecycle().value,
                                     month = rememberMonthDue(),
                                     onMonth = MonthStory::show,
                                     onPrivateOff = { Private.set(false) }.takeIf { Private.on.collectAsStateWithLifecycle().value },
@@ -4088,6 +4174,7 @@ private fun BitChordApp(
                         // circles over the shared gradient — no full-width pane.
                         transparentBackdrop = true,
                         artworkPageChrome = true,
+                        heading = (route as? AppRoute.Own)?.let { ownHeading(it) }.orEmpty(),
                         trailingTitle = if (detail != null && detailActiveShelf != null) detail.title else null,
                         // Search has no large in-list header to hand the title back to —
                         // the field takes that space — so its bar title is always up.
@@ -4648,6 +4735,8 @@ private fun BitChordApp(
                             onWhy = { Asides.why(song, player.queue.take(player.queueIndex + 1).lastOrNull { !it.fromAutoplay }.takeIf { song.fromAutoplay }, overPlayer = true) },
                             onMoment = { songActions = null; Asides.keep(song, overPlayer = true) },
                             onSound = { songActions = null; Asides.sound(overPlayer = true) },
+                            onTakes = { songActions = null; dismissPlayer(); navigator.push(AppRoute.Takes(song)) },
+                            onLoop = { songActions = null; if (player.song != null) dismissPlayer(); LoopPart.show(context, player.song, player.position.positionMs, player.durationMs, lyrics.orEmpty()) },
                             onParty = { songActions = null; dismissPlayer(); navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether) },
                         )
                     }
@@ -5633,7 +5722,7 @@ private fun BitChordApp(
             ),
         )
         SkyWatch()
-        FunOver(OverHost(player, controller, playAll, togglePlayPause))
+        FunOver(OverHost(player, controller, playAll, togglePlayPause, lyrics.orEmpty()) { showNowPlaying = true })
         if (!playerRaised) GuardHere { controller?.play() }
 
         // ---- Google sign-in (full screen WebView) ----
@@ -5647,6 +5736,14 @@ private fun BitChordApp(
             var captureFailed by remember(mode) { mutableStateOf(false) }
             var pageReady by remember(mode) { mutableStateOf(false) }
             var confirmingProfile by remember(mode) { mutableStateOf(false) }
+            // The accounts already on the phone come first, in its own list. Null until it has been answered.
+            var account by rememberSaveable(mode) { mutableStateOf(if (mode == WebSessionMode.SIGN_IN) null else "") }
+            val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                account = result.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+            }
+            LaunchedEffect(mode) {
+                if (account == null) runCatching { chooser.launch(android.accounts.AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)) }.onFailure { account = "" }
+            }
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize()) {
                     Row(
@@ -5696,10 +5793,12 @@ private fun BitChordApp(
                                     else stringResource(R.string.use_this_profile),
                                 )
                             }
-                        }
+                        } else if (!account.isNullOrEmpty()) TextButton(onClick = { account = "" }) { Text(stringResource(R.string.another_account)) }
                     }
-                    YtMusicLoginScreen(
+                    val chosen = account
+                    if (chosen != null) key(chosen) { YtMusicLoginScreen(
                         mode = mode,
+                        email = chosen.ifEmpty { null },
                         initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
                             googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
                         } else null,
@@ -5723,7 +5822,7 @@ private fun BitChordApp(
                                 }
                             }
                         },
-                    )
+                    ) }
                 }
             }
         }

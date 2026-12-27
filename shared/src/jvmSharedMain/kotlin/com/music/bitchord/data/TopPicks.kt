@@ -1,5 +1,10 @@
 package com.music.bitchord.data
 
+import java.util.Collections
+import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.model.ArtistPage
 import com.music.bitchord.data.model.ArtistRef
@@ -81,8 +86,6 @@ object TopPicks {
     private const val ARTIST_PREFIX = "artist:"
     private const val PICK_PREFIX = "pick:"
 
-    /** Below this, a filtered station would be over before it got going; keep it unfiltered. */
-    private const val MIN_FILTERED_QUEUE = 12
 
     /**
      * What this app knows about the listener's taste without asking YouTube:
@@ -293,70 +296,57 @@ object TopPicks {
         }
     }
 
-    /** The queue a card starts. Never called for [TopPickKind.LATEST_RELEASE], which opens a page. */
-    suspend fun queue(pick: TopPick): Result<List<Song>> {
-        if (pick.kind == TopPickKind.MOOD) return moodQueue(pick)
-        val target = pick.watch ?: return Result.failure(IllegalStateException("no queue behind ${pick.kind}"))
-        if (pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION) {
-            return freshStation(pick, target)
-        }
-        return YtMusicRepository.watchQueue(target)
-    }
-
     /**
-     * A Made for You station that sounds different on every tap.
+     * The songs a card starts, handed over in the order they turn up, so that
+     * the first of them can play while the rest are still being asked for.
+     * Never called for [TopPickKind.LATEST_RELEASE], which has a page.
      *
      * My Supermix and Discover Mix are rebuilt by YouTube about once a day
      * and come back in the same order every time they're asked for, so
      * played as they are, the station opened on the same songs every time.
-     * Here the mix is the core — a random half of it — blended with the
-     * radios of a few tracks drawn at random from the listener's history, and
-     * the whole thing shuffled.
+     * Here a random half of the mix leads, and the radios of a few tracks
+     * drawn at random from the listener's history follow it.
      *
      * A Discovery Station leaves out everything already in that history (and
      * the seed artist, when it's built off an artist's Mix rather than
-     * Discover Mix), so what it adds stays new to the listener.
+     * Discover Mix), so what it plays stays new to the listener.
      */
-    private suspend fun freshStation(pick: TopPick, target: WatchTarget): Result<List<Song>> = coroutineScope {
-        val mixAsync = async { YtMusicRepository.watchQueue(target) }
-        val history = YtMusicRepository.recentHistory().getOrNull().orEmpty()
+    fun arriving(pick: TopPick): Flow<List<Song>> = channelFlow {
+        if (pick.kind == TopPickKind.MOOD) return@channelFlow moodQueue(pick)
+        val target = pick.watch ?: return@channelFlow
+        if (pick.kind != TopPickKind.PERSONAL_STATION && pick.kind != TopPickKind.DISCOVERY_STATION) {
+            send(YtMusicRepository.watchQueue(target).getOrNull().orEmpty())
+            return@channelFlow
+        }
+        val historyAsync = async { YtMusicRepository.recentHistory().getOrNull().orEmpty() }
+        val mix = async { YtMusicRepository.watchQueue(target).getOrNull().orEmpty() }
+        val discovery = pick.kind == TopPickKind.DISCOVERY_STATION
+        val seedArtist = pick.artistName?.takeIf { discovery }?.lowercase(Locale.ROOT)
+        val given = Collections.synchronizedSet(HashSet<String>())
+        val lead = launch {
+            // Only a discovery has to know the history before it can say anything.
+            val heard = if (discovery) historyAsync.await().mapTo(HashSet()) { it.videoId } + pick.exclude else emptySet()
+            val all = mix.await()
+            val core = all.filter { it.videoId !in heard && (seedArtist == null || !it.artist.lowercase(Locale.ROOT).contains(seedArtist)) }
+                .ifEmpty { all }.shuffled().take(STATION_FROM_MIX)
+            core.mapTo(given) { it.videoId }
+            if (core.isNotEmpty()) send(core)
+        }
+        val history = historyAsync.await()
+        val heard = if (discovery) history.mapTo(HashSet()) { it.videoId } + pick.exclude else emptySet()
         // Half from what they play and half from what they saved, when there is both.
         val saved = pick.seeds.shuffled()
         val played = history.take(SEED_POOL).map { it.videoId }.shuffled()
-        val seeds = (played.take(if (saved.isEmpty()) SEED_RADIOS else SEED_RADIOS - 1) + saved)
-            .distinct()
-            .take(SEED_RADIOS)
-        val radios = seeds.map { seed ->
-            async {
-                YtMusicRepository.watchQueue(WatchTarget(playlistId = "RDAMVM$seed", videoId = seed))
-                    .getOrNull().orEmpty()
-            }
-        }
-        val mix = mixAsync.await().getOrElse { failure ->
-            if (seeds.isEmpty()) return@coroutineScope Result.failure(failure)
-            emptyList()
-        }
-        val around = radios.awaitAll().flatten()
-
-        val discovery = pick.kind == TopPickKind.DISCOVERY_STATION
-        val heard = if (discovery) history.mapTo(HashSet()) { it.videoId } + pick.exclude else emptySet()
-        val seedArtist = pick.artistName?.takeIf { discovery }?.lowercase(Locale.ROOT)
-        fun keep(song: Song): Boolean =
-            song.videoId !in heard &&
-                (seedArtist == null || !song.artist.lowercase(Locale.ROOT).contains(seedArtist))
-        val core = mix.filter(::keep).shuffled().take(STATION_FROM_MIX)
-        val coreIds = core.mapTo(HashSet()) { it.videoId }
-        val extra = around.filter { keep(it) && it.videoId !in coreIds }
-            .distinctBy { it.videoId }
-            .shuffled()
-            .take(STATION_SIZE - core.size)
-        val station = (core + extra).shuffled()
-        Log.d(TAG, "station ${pick.kind}: mix=${mix.size} core=${core.size} radios=${seeds.size} extra=${extra.size}")
-        when {
-            station.size >= MIN_FILTERED_QUEUE -> Result.success(station)
-            mix.isNotEmpty() -> Result.success(mix.shuffled())
-            else -> Result.failure(IllegalStateException("${pick.kind} came back empty"))
-        }
+        val seeds = (played.take(if (saved.isEmpty()) SEED_RADIOS else SEED_RADIOS - 1) + saved).distinct().take(SEED_RADIOS)
+        val around = seeds.map { seed ->
+            async { YtMusicRepository.watchQueue(WatchTarget(playlistId = "RDAMVM$seed", videoId = seed)).getOrNull().orEmpty() }
+        }.awaitAll().flatten()
+        lead.join()
+        val extra = around
+            .filter { it.videoId !in heard && it.videoId !in given && (seedArtist == null || !it.artist.lowercase(Locale.ROOT).contains(seedArtist)) }
+            .distinctBy { it.videoId }.shuffled().take(STATION_SIZE - given.size)
+        Log.d(TAG, "station ${pick.kind}: core=${given.size} radios=${seeds.size} extra=${extra.size}")
+        if (extra.isNotEmpty()) send(extra)
     }
 
     /** History tracks a station's extra radios are seeded from: the recent end of it. */
@@ -467,7 +457,7 @@ object TopPicks {
             // No Supermix (signed out, or a feed without one): a radio off the
             // track the listener plays most, which is the same idea built by hand.
             // Someone who has played nothing yet still has their playlists.
-            ?: (local.songs.firstOrNull() ?: history.firstOrNull() ?: local.playlistSongs.randomOrNull(random))?.let { song ->
+            ?: (local.songs.firstOrNull(::onYouTube) ?: history.firstOrNull(::onYouTube) ?: local.playlistSongs.filter(::onYouTube).randomOrNull(random))?.let { song ->
                 WatchTarget(playlistId = "RDAMVM${song.videoId}", videoId = song.videoId)
             }
             ?: return null
@@ -545,7 +535,10 @@ object TopPicks {
     }
 
     private fun seedsOf(local: LocalTaste, random: Random): List<String> =
-        local.playlistSongs.map { it.videoId }.shuffled(random).take(SEEDS_KEPT)
+        local.playlistSongs.filter(::onYouTube).map { it.videoId }.shuffled(random).take(SEEDS_KEPT)
+
+    /** A file on the phone is a song too, but there is no station to be had from it. */
+    internal fun onYouTube(song: Song): Boolean = song.videoId.length == 11 && "://" !in song.videoId
 
     // ---- Artists ------------------------------------------------------------
 
@@ -728,39 +721,33 @@ object TopPicks {
      *
      * The category is shelves of playlists by scene ("Romantic Bollywood &
      * Indian", "Pop romance", …). A shelf naming the listener's own scene
-     * wins; two of its playlists are drawn at random and mixed.
+     * wins; three of its playlists are drawn at random, and each is handed over
+     * as it arrives.
      */
-    private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
-        val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
-        val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
-            .getOrElse { return@coroutineScope Result.failure(it) }
+    private suspend fun ProducerScope<List<Song>>.moodQueue(pick: TopPick) {
+        val mood = pick.mood ?: return
+        val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params).getOrNull() ?: return
         val playlists = { shelf: HomeShelf -> shelf.items.filter { it.browseId?.startsWith("VL") == true } }
         val candidates = shelves.filter { playlists(it).isNotEmpty() }
         val score = { shelf: HomeShelf ->
             val title = shelf.title.lowercase(Locale.ROOT)
             2 * mood.shelfWords.count { it in title } + pick.hints.count { it.isNotBlank() && it in title }
         }
-        val best = candidates.maxOfOrNull(score)
-            ?: return@coroutineScope Result.failure(IllegalStateException("no playlists for $mood"))
+        val best = candidates.maxOfOrNull(score) ?: return
         // With no scene in common, any shelf of the mood will do.
         val shelf = candidates.filter { score(it) == best }.random()
-        val chosen = playlists(shelf).take(6).shuffled().take(MOOD_PLAYLISTS)
-        val songs = chosen.map { item ->
-            async {
-                val playlistId = item.browseId!!.removePrefix("VL")
+        val given = Collections.synchronizedSet(HashSet<String>())
+        playlists(shelf).take(6).shuffled().take(MOOD_PLAYLISTS).forEach { item ->
+            launch {
                 // As a watch queue, so YouTube hands over each official video's
                 // song version directly; the playlist page only lists videos.
-                YtMusicRepository.playlistAsAudio(playlistId).getOrNull()?.takeIf { it.isNotEmpty() }
+                // A row YouTube couldn't pair stays the video, and is heard as one.
+                val songs = YtMusicRepository.playlistAsAudio(item.browseId!!.removePrefix("VL")).getOrNull()?.takeIf { it.isNotEmpty() }
                     ?: YtMusicRepository.browseSongs(item.browseId!!).getOrNull()?.songs.orEmpty()
+                val new = songs.shuffled().filter { given.add(it.videoId) }.take(MOOD_QUEUE / MOOD_PLAYLISTS)
+                if (new.isNotEmpty()) send(new)
             }
-        }.awaitAll().flatten()
-            // A row YouTube couldn't pair stays the video, and plays as one;
-            // the player menu's version switch turns it into the song.
-            .distinctBy { it.videoId }
-            .shuffled()
-            .take(MOOD_QUEUE)
-        if (songs.isEmpty()) Result.failure(IllegalStateException("$mood playlists were empty"))
-        else Result.success(songs)
+        }
     }
 
     private const val MOOD_PLAYLISTS = 3

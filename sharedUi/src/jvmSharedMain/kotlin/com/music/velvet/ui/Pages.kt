@@ -1,5 +1,15 @@
 package com.music.velvet.ui
 
+import com.music.bitchord.sharedui.resources.card_songs_format
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.CircularProgressIndicator
+import com.music.bitchord.ui.components.SongRow
+import com.music.bitchord.ui.components.MessageState
+import com.music.bitchord.sharedui.resources.station_none
+import com.music.bitchord.sharedui.resources.retry
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +95,7 @@ fun PageTop(
     val tint = LocalTint.current
     Column(modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
-            Box(Modifier.fillMaxWidth().height(pictureHeight).grown(id).melt(.42f)) {
+            Box(Modifier.fillMaxWidth().height(pictureHeight).grown(id).underBar(picture).melt(.42f)) {
                 if (picture == null) {
                     Glow(title, Modifier.matchParentSize())
                     Icon(icon, null, Modifier.align(Alignment.Center).size(96.dp), Color.White.copy(alpha = .55f))
@@ -293,4 +303,35 @@ fun Empty(icon: ImageVector, title: String, detail: String, modifier: Modifier =
         Text(title, Modifier.padding(top = 14.dp), Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(detail, Modifier.padding(top = 5.dp), Color.White.copy(alpha = .7f), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     }
+}
+
+/** Everything a card on Home would play, for when its cover is tapped and not its button. */
+@Composable
+fun StationPage(
+    title: String,
+    subtitle: String,
+    picture: String?,
+    /** Null until the first of them are here. */
+    songs: List<Song>?,
+    /** Set while more may still come. */
+    waiting: Boolean,
+    current: Song?,
+    isPlaying: Boolean,
+    contentPadding: PaddingValues,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onSong: (Int) -> Unit,
+    onSongMenu: (Song) -> Unit,
+    onRetry: () -> Unit,
+) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())) {
+    item(key = "top") {
+        PageTop(title, subtitle, if (songs.isNullOrEmpty()) "" else stringResource(Res.string.card_songs_format, songs.size.toString()), picture ?: songs?.firstOrNull()?.thumbnailUrl, 360.dp, Icons.Rounded.MusicNote) {
+            if (!songs.isNullOrEmpty()) PlayBlocks(onPlay, onShuffle)
+        }
+    }
+    itemsIndexed(songs.orEmpty(), key = { _, song -> song.videoId }) { i, song ->
+        SongRow(song, { onSong(i) }, onLongPress = { onSongMenu(song) }, isCurrent = song.videoId == current?.videoId, isPlaying = isPlaying && song.videoId == current?.videoId, searchPlayingStyle = true)
+    }
+    if (waiting) item(key = "more") { Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(34.dp), LocalTint.current.accent, 4.dp) } }
+    else if (songs.isNullOrEmpty()) item(key = "none") { MessageState(stringResource(Res.string.station_none), actionLabel = stringResource(Res.string.retry), onAction = onRetry) }
 }

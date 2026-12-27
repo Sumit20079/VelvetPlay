@@ -1,5 +1,25 @@
 package com.music.velvet.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import com.music.bitchord.ui.haptics.Haptic
+import com.music.bitchord.ui.haptics.rememberHaptics
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -121,30 +141,126 @@ fun Dock(
         ) {
             last?.let { NowBar(it, isPlaying, isLoading, progress, onPlayPause, onExpand, gestures) }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            tabs.forEach { tab ->
-                val on = tab.id == selected
-                // The chosen place takes the room its name needs.
-                val share by animateFloatAsState(if (on) 1.7f else 1f, Calm, label = "tab")
-                Place(tab, on, Modifier.weight(share)) { if (on) onReselect() else onSelect(tab.id) }
-            }
-        }
+        Places(tabs, selected, onSelect, onReselect)
     }
 }
 
+/** How much wider the chosen place is than the others, for the room its name needs. */
+private const val WIDER = .7f
+
+/** Where the capsule is, counted in places: 1.5 is halfway from the second to the third. */
+private class Capsule(private val count: Int) {
+    /** Left edge and width of place [i], out of [room], while the capsule is at [at]. */
+    fun span(i: Int, at: Float, room: Float, gap: Float): Pair<Float, Float> {
+        val unit = (room - gap * (count - 1)) / (count + WIDER)
+        fun wide(n: Int) = unit * (1f + WIDER * (1f - kotlin.math.abs(n - at)).coerceIn(0f, 1f))
+        return (0 until i).sumOf { (wide(it) + gap).toDouble() }.toFloat() to wide(i)
+    }
+
+    /** Left and right edge of the capsule itself. */
+    fun edges(at: Float, room: Float, gap: Float): Pair<Float, Float> {
+        val near = at.toInt().coerceIn(0, count - 1); val far = (near + 1).coerceAtMost(count - 1); val part = at - near
+        val (left, wide) = span(near, at, room, gap); val (left2, wide2) = span(far, at, room, gap)
+        return (left + (left2 - left) * part) to (left + wide + (left2 + wide2 - left - wide) * part)
+    }
+}
+
+/**
+ * The places, and the capsule that lights the one that is open. A tap on a
+ * place sends it there; held, it comes along under the finger and opens
+ * whichever place it is let go on.
+ */
 @Composable
-private fun Place(tab: DockTab, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Places(tabs: List<DockTab>, selected: Int, onSelect: (Int) -> Unit, onReselect: () -> Unit) {
     val tint = LocalTint.current
-    val fill by animateColorAsState(if (on) tint.accent else Color.Transparent, label = "tab fill")
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val chosen = tabs.indexOfFirst { it.id == selected }.coerceAtLeast(0)
+    val capsule = remember(tabs.size) { Capsule(tabs.size) }
+    val head = remember { Animatable(chosen.toFloat()) }
+    // The back of it comes after the front, so that it stretches as it goes, and gathers itself again.
+    val tail by animateFloatAsState(head.value, spring(.78f, 420f), label = "tail")
+    var held by remember { mutableStateOf(false) }
+    val grown by animateFloatAsState(if (held) 1f else 0f, spring(.6f, 500f), label = "held")
+    LaunchedEffect(chosen, held) { if (!held) head.animateTo(chosen.toFloat(), spring(.82f, 380f)) }
+    val lit by remember { derivedStateOf { head.value.roundToInt() } }
+    val select by rememberUpdatedState(onSelect)
+    val now by rememberUpdatedState(chosen)
+    val places by rememberUpdatedState(tabs)
+    val gap = 4.dp
+    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Layout(
+        { tabs.forEachIndexed { i, tab -> Place(tab, i == lit) { if (tab.id == selected) onReselect() else onSelect(tab.id) } } },
+        Modifier.fillMaxWidth().padding(6.dp)
+            .drawBehind {
+                val between = gap.toPx()
+                val (l1, r1) = capsule.edges(head.value.coerceIn(0f, tabs.size - 1f), size.width, between)
+                val (l2, r2) = capsule.edges(tail.coerceIn(0f, tabs.size - 1f), size.width, between)
+                val out = 4.dp.toPx() * grown
+                val left = minOf(l1, l2) - out; val right = maxOf(r1, r2) + out
+                // What it gains in length it gives up in height.
+                val thin = (kotlin.math.abs(l1 - l2) / size.width * size.height * .55f).coerceAtMost(size.height * .18f)
+                val top = -out + thin / 2; val high = size.height + out * 2 - thin
+                val x = if (mirrored) size.width - right else left
+                drawRoundRect(tint.accent, Offset(x, top), Size(right - left, high), CornerRadius(26.dp.toPx() + out))
+                if (grown > 0f) drawRoundRect(Color.White.copy(alpha = .5f * grown.coerceIn(0f, 1f)), Offset(x, top), Size(right - left, high), CornerRadius(26.dp.toPx() + out), style = Stroke(1.5.dp.toPx()))
+            }
+            .pointerInput(capsule, mirrored) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    fun along(x: Float) = if (mirrored) size.width - x else x
+                    val from = along(down.position.x)
+                    val (left, right) = capsule.edges(head.value.coerceIn(0f, tabs.size - 1f), size.width.toFloat(), gap.toPx())
+                    if (from !in left..right) return@awaitEachGesture
+                    // Taken hold of by holding it, or by moving off with it at once.
+                    var lifted = false
+                    withTimeoutOrNull(HOLD_MS) {
+                        while (true) {
+                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) { lifted = true; break }
+                            if (kotlin.math.abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) break
+                            if (kotlin.math.abs(change.position.y - down.position.y) > viewConfiguration.touchSlop * 2) { lifted = true; break }
+                        }
+                    }
+                    if (lifted) return@awaitEachGesture
+                    held = true
+                    haptics.play(Haptic.Tap)
+                    val unit = (size.width - gap.toPx() * (tabs.size - 1)) / (tabs.size + WIDER) + gap.toPx()
+                    val start = head.value
+                    var over = start.roundToInt()
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                            // Kept from the places under it: letting go is not a tap on one.
+                            change.consume()
+                            if (!change.pressed) break
+                            val at = (start + (along(change.position.x) - from) / unit).coerceIn(0f, tabs.size - 1f)
+                            scope.launch { head.snapTo(at) }
+                            val near = at.roundToInt()
+                            if (near != over) { over = near; haptics.play(Haptic.Tick) }
+                        }
+                        if (over != now) { haptics.play(Haptic.Select); places.getOrNull(over)?.let { select(it.id) } }
+                    } finally { held = false }
+                }
+            },
+    ) { measurables, constraints ->
+        val room = constraints.maxWidth.toFloat(); val between = gap.toPx()
+        val at = head.value.coerceIn(0f, tabs.size - 1f)
+        val spans = measurables.indices.map { capsule.span(it, at, room, between) }
+        val placed = measurables.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(spans[i].second.roundToInt().coerceAtLeast(0))) }
+        layout(constraints.maxWidth, placed.maxOfOrNull { it.height } ?: 0) { placed.forEachIndexed { i, p -> p.placeRelative(spans[i].first.roundToInt(), 0) } }
+    }
+}
+
+private const val HOLD_MS = 170L
+
+@Composable
+private fun Place(tab: DockTab, on: Boolean, onClick: () -> Unit) {
+    val tint = LocalTint.current
     val ink by animateColorAsState(if (on) tint.deep else Color.White.copy(alpha = .8f), label = "tab ink")
     Row(
-        modifier
+        Modifier
             .tap(onClick = onClick)
-            .clip(RoundedCornerShape(26.dp))
-            .background(fill)
             .height(50.dp)
             .semantics { selected = on; contentDescription = tab.label },
         horizontalArrangement = Arrangement.Center,

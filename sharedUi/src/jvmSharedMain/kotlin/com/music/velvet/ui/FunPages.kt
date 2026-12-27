@@ -310,22 +310,24 @@ fun GuessPage(question: Question, number: Int, of: Int, points: Int, asked: Aske
     val tint = LocalTint.current
     val haptics = rememberHaptics()
     val answered = (asked as? Asked.Answered)?.with
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = PAGE_GUTTER)) {
-        Text(stringResource(Res.string.guess), Modifier.padding(top = 8.dp, bottom = 12.dp), Color.White, style = MaterialTheme.typography.displayMedium)
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(contentPadding)) {
+    // All of it on one screen: nobody can scroll and listen at once. What gives way on a short one is the wave.
+    val spare = maxHeight - 555.dp
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             Text(stringResource(Res.string.guess_at, number, of), Modifier.weight(1f), Color.White.copy(alpha = .8f), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(Res.string.guess_points, points), color = tint.accent, style = MaterialTheme.typography.titleMedium)
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(tint.accent).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(34.dp)).background(tint.accent).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val run by animateFloatAsState(if (asked == Asked.Playing) 1f else 0f, if (asked == Asked.Playing) tween(3000, easing = LinearEasing) else tween(200), label = "clip")
-            Bars(20, question.song.videoId, Modifier.fillMaxWidth().height(116.dp)) { share -> if (share <= run || answered != null) tint.deep else tint.deep.copy(alpha = .24f) }
+            Bars(20, question.song.videoId, Modifier.fillMaxWidth().height((84.dp + spare).coerceIn(36.dp, 116.dp))) { share -> if (share <= run || answered != null) tint.deep else tint.deep.copy(alpha = .24f) }
             Text(
                 when {
                     answered == null -> stringResource(if (asked == Asked.Loading) Res.string.guess_getting else Res.string.guess_which)
                     answered == question.song -> stringResource(Res.string.guess_right)
                     else -> stringResource(Res.string.guess_wrong, Guess.short(question.song))
                 },
-                Modifier.padding(vertical = 14.dp), tint.deep, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 2,
+                Modifier.padding(vertical = 12.dp), tint.deep, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2,
             )
             WordBlock(
                 if (answered != null || asked == Asked.Lost) null else Icons.Rounded.Replay,
@@ -333,7 +335,7 @@ fun GuessPage(question: Question, number: Int, of: Int, points: Int, asked: Aske
                 fill = tint.deep, ink = tint.accent, onClick = if (answered != null || asked == Asked.Lost) onNext else onAgain,
             )
         }
-        Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(9.dp)) {
             for (answer in question.answers) {
                 val right = answer == question.song
                 val fill by animateColorAsState(
@@ -341,7 +343,7 @@ fun GuessPage(question: Question, number: Int, of: Int, points: Int, asked: Aske
                 )
                 val ink = if (answered != null && (right || answer == answered)) Color(0xFF10160F) else Color.White
                 Row(
-                    Modifier.fillMaxWidth().tap(enabled = answered == null && asked != Asked.Loading) { haptics.play(if (right) Haptic.ToggleOn else Haptic.ToggleOff); onAnswer(answer) }.raised(RoundedCornerShape(26.dp), fill).height(66.dp).padding(horizontal = 22.dp),
+                    Modifier.fillMaxWidth().tap(enabled = answered == null && asked != Asked.Loading) { haptics.play(if (right) Haptic.ToggleOn else Haptic.ToggleOff); onAnswer(answer) }.raised(RoundedCornerShape(26.dp), fill).height((60.dp + (spare + 48.dp).coerceAtMost(0.dp) / 4).coerceAtLeast(48.dp)).padding(horizontal = 22.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(Guess.short(answer), Modifier.weight(1f), ink, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -349,7 +351,8 @@ fun GuessPage(question: Question, number: Int, of: Int, points: Int, asked: Aske
                 }
             }
         }
-        Text(stringResource(if (sent) Res.string.guess_same else Res.string.guess_own), Modifier.fillMaxWidth().padding(vertical = 22.dp), Color.White.copy(alpha = .64f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        if (spare > 60.dp) Text(stringResource(if (sent) Res.string.guess_same else Res.string.guess_own), Modifier.fillMaxWidth().padding(vertical = 16.dp), Color.White.copy(alpha = .64f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    }
     }
 }
 
@@ -377,7 +380,6 @@ private fun Bars(count: Int, seed: String, modifier: Modifier, heights: List<Flo
 /** Something to say instead of a round: that it is being got ready, or that there is too little to ask about. */
 @Composable
 fun GuessWait(few: Boolean, contentPadding: PaddingValues, sent: Boolean = false) = Column(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = PAGE_GUTTER)) {
-    Text(stringResource(Res.string.guess), Modifier.padding(top = 8.dp), Color.White, style = MaterialTheme.typography.displayMedium)
     Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
         if (!few) CircularProgressIndicator(Modifier.size(40.dp), LocalTint.current.accent, 4.dp) else Icon(Icons.Rounded.MusicNote, null, Modifier.size(76.dp), LocalTint.current.accent)
         Text(stringResource(if (!few) Res.string.guess_getting else if (sent) Res.string.guess_lost else Res.string.guess_few), Modifier.padding(top = 18.dp, start = 16.dp, end = 16.dp), Color.White, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
@@ -385,10 +387,10 @@ fun GuessWait(few: Boolean, contentPadding: PaddingValues, sent: Boolean = false
 }
 
 @Composable
-fun GuessDone(right: Int, of: Int, best: Boolean, missed: List<Song>, against: Round?, contentPadding: PaddingValues, onPlay: (Song) -> Unit, onSend: () -> Unit, onAgain: () -> Unit) {
+fun GuessDone(right: Int, of: Int, best: Boolean, missed: List<Song>, against: Round?, contentPadding: PaddingValues, onPlay: (Song) -> Unit, /** Null where a friend couldn't hear these. */ onSend: (() -> Unit)?, onAgain: () -> Unit) {
     val tint = LocalTint.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = PAGE_GUTTER), Arrangement.spacedBy(14.dp)) {
-        Text(stringResource(Res.string.guess_done), Modifier.padding(top = 8.dp), Color.White, style = MaterialTheme.typography.displayMedium)
+        Text(stringResource(Res.string.guess_done), color = Color.White, style = MaterialTheme.typography.headlineLarge)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(tint.accent).padding(horizontal = 24.dp, vertical = 16.dp)) {
             val big = MaterialTheme.typography.displayLarge
             Row {
@@ -424,7 +426,7 @@ fun GuessDone(right: Int, of: Int, best: Boolean, missed: List<Song>, against: R
             Text(stringResource(Res.string.guess_friend), color = Color.White, style = MaterialTheme.typography.titleLarge)
             Text(stringResource(Res.string.guess_friend_detail), Modifier.padding(top = 2.dp), Color.White.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
         }
-        WordBlock(Icons.AutoMirrored.Rounded.Send, stringResource(Res.string.guess_send), Modifier.fillMaxWidth(), tint.accent, tint.deep, onSend)
+        if (onSend != null) WordBlock(Icons.AutoMirrored.Rounded.Send, stringResource(Res.string.guess_send), Modifier.fillMaxWidth(), tint.accent, tint.deep, onSend)
         WordBlock(null, stringResource(Res.string.guess_play), Modifier.fillMaxWidth(), onClick = onAgain)
         Spacer(Modifier.height(12.dp))
     }

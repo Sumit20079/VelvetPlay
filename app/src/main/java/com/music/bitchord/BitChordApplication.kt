@@ -165,6 +165,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        com.music.velvet.AudioVersions.open(this)
+        com.music.velvet.Waking.tend(this)
         com.music.velvet.Logo.open(this, CoroutineScope(Dispatchers.IO))
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.

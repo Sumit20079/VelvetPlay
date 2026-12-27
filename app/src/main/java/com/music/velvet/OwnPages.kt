@@ -1,5 +1,7 @@
 package com.music.velvet
 
+import com.music.velvet.ui.StationPage
+import com.music.bitchord.playback.QueueShuffle
 import com.music.velvet.widgets.WidgetsPage
 import com.music.velvet.ui.MomentsPage
 import com.music.velvet.ui.TidyPage
@@ -106,7 +108,25 @@ class OwnHost(
     val pause: () -> Unit,
     /** Takes songs out of a playlist of theirs. False if it couldn't. */
     val takeOut: suspend (browseId: String, songs: List<Song>) -> Boolean,
+    val isPlaying: Boolean,
+    /** Plays a [Station] from the song at a place in it. */
+    val begin: (Station, Int) -> Unit,
+    /** A song's own menu. */
+    val menu: (Song) -> Unit,
+    /** Plays a song in the place of the one playing, or by itself. */
+    val swap: (Song, inPlace: Boolean) -> Unit,
+    val back: () -> Unit,
 )
+
+/** The name of a page that stands in the bar at the top. The rest have theirs in large on the page. */
+@Composable
+fun ownHeading(route: AppRoute.Own): String = when (route) {
+    is AppRoute.Guess -> stringResource(R.string.guess)
+    is AppRoute.Takes -> com.music.velvet.Guess.short(route.of)
+    AppRoute.Wake -> stringResource(R.string.wake)
+    AppRoute.WakeSong -> stringResource(R.string.wake_song)
+    else -> ""
+}
 
 @Composable
 fun OwnPage(route: AppRoute.Own, host: OwnHost, contentPadding: PaddingValues) {
@@ -122,6 +142,10 @@ fun OwnPage(route: AppRoute.Own, host: OwnHost, contentPadding: PaddingValues) {
         AppRoute.Data -> DataHost(contentPadding)
         AppRoute.Clean -> CleanHost(contentPadding)
         AppRoute.Report -> ReportHost(contentPadding)
+        is AppRoute.Takes -> TakesHost(route.of, host, contentPadding)
+        AppRoute.Wake -> WakeHost(host, contentPadding)
+        AppRoute.WakeSong -> WakeSongHost(host, host.back, contentPadding)
+        is AppRoute.Songs -> StationHost(route.from, host, contentPadding)
         is AppRoute.Guess -> GuessHost(route.round, host, contentPadding)
         AppRoute.Sky -> SkyHost(host, contentPadding)
         AppRoute.Focus -> FocusHost(host, contentPadding)
@@ -171,6 +195,27 @@ private fun MatchHost(host: OwnHost, contentPadding: PaddingValues) {
         if (guess.artists.isNotEmpty()) value = TasteCode(host.name, guess.artists.map { it.first.name }, Smart.top(heard, 20).map { it.title to it.artist }, guess.tongues.filter { it.second > .15f }.map { it.first })
     }
     MatchPage(mine, contentPadding) { code -> share(context, context.getString(R.string.taste_code_message, code)) }
+}
+
+@Composable
+private fun StationHost(station: Station, host: OwnHost, contentPadding: PaddingValues) {
+    var waiting by remember(station) { mutableStateOf(station.songs.isEmpty()) }
+    var tries by remember(station) { mutableIntStateOf(0) }
+    LaunchedEffect(station, tries) {
+        if (station.songs.isNotEmpty()) return@LaunchedEffect
+        waiting = true
+        station.find().collect { more -> station.songs = (station.songs + more.filter(Taste::allows)).distinctBy { it.videoId } }
+        waiting = false
+    }
+    val songs = station.songs
+    StationPage(
+        station.title, station.subtitle, station.images.firstOrNull(), songs, waiting, host.song, host.isPlaying, contentPadding,
+        onPlay = { QueueShuffle.disableForNextQueue(); host.begin(station, 0) },
+        onShuffle = { QueueShuffle.enableForNextQueue(); host.begin(station, songs.indices.random()) },
+        onSong = { host.begin(station, it) },
+        onSongMenu = host.menu,
+        onRetry = { tries++ },
+    )
 }
 
 private fun share(context: Context, text: String) {

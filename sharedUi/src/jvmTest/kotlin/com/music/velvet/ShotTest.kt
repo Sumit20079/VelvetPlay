@@ -1,5 +1,14 @@
 package com.music.velvet
 
+import com.music.velvet.ui.WakePage
+import com.music.velvet.ui.WakeRing
+import com.music.velvet.ui.WakeSongs
+import com.music.velvet.ui.TakesPage
+import com.music.velvet.ui.LoopPage
+import androidx.compose.foundation.layout.Arrangement
+import com.music.velvet.ui.HeadphoneCard
+import androidx.compose.foundation.background
+import com.music.velvet.ui.StationPage
 import com.music.velvet.ui.WhyDrawer
 import com.music.velvet.ui.Month
 import com.music.velvet.ui.MONTH_CARDS
@@ -260,6 +269,31 @@ class ShotTest {
         shot("share") { PlayerShot(Pane.COVER, 1); Themed(SONGS[1]) { ShareDrawer(SONGS[1], 92_000, {}, { _, _ -> }, { _, _ -> }) } }
         shot("paste") { HomeShot(); Themed(SONGS[2]) { Box(Modifier.fillMaxSize().padding(bottom = 150.dp), Alignment.BottomCenter) { PasteCard(true, {}, {}, {}) } } }
     }
+    @Test fun next() {
+        val zone = java.time.ZoneId.of("Asia/Kolkata"); val eve = java.time.ZonedDateTime.of(2026, 12, 27, 23, 18, 0, 0, zone)
+        val wake = Wake(on = true, song = Packed.of(SONGS[0]))
+        @Composable fun set(w: Wake, saved: Boolean, silent: Boolean, hidden: Boolean, whole: Boolean, pad: PaddingValues) = WakePage(w, eve, whole, saved, silent, hidden, pad, {}, {}, {}, {}, {}, {}, {}) {}
+        page("wake", 0) { set(wake, true, false, false, false, it) }
+        page("wake-warn", 0, 1100) { set(wake.copy(days = emptySet(), fresh = true), false, true, true, true, it) }
+        page("wake-off", 3) { set(Wake(), false, false, false, false, it) }
+        shot("ring") { Themed(SONGS[0]) { WakeRing("Sumit", java.time.LocalTime.of(6, 30), false, java.time.LocalDate.of(2026, 12, 28), Packed.of(SONGS[0]), 10, {}, {}, {}) } }
+        shot("ring-tone") { Themed(SONGS[3]) { WakeRing("", java.time.LocalTime.of(18, 5), true, java.time.LocalDate.of(2026, 12, 28), null, 5, {}, {}, null) } }
+        page("wake-songs", 0) { WakeSongs("", {}, SONGS, SONGS[2].videoId, it) {} }
+        val takes = listOf(Take(SONGS[2], Take.Kind.ORIGINAL), Take(SONGS[5].copy(title = "Paper Boats (Acoustic)", artist = "Arko Dutta", durationText = "4:05"), Take.Kind.ACOUSTIC), Take(SONGS[6].copy(title = "Paper Boats (Live in Kolkata)", artist = "Arko Dutta", durationText = "5:18"), Take.Kind.LIVE), Take(SONGS[3].copy(title = "Paper Boats", artist = "Isolde Marr", durationText = "3:30"), Take.Kind.COVER), Take(SONGS[7].copy(title = "Paper Boats, piano", artist = "Small Hours", durationText = "2:58"), Take.Kind.COVER))
+        page("takes", 2) { TakesPage(takes, false, SONGS[2], true, "Paper Boats", true, {}, it) {} }
+        page("takes-none", 2) { TakesPage(takes.take(1), false, SONGS[2], true, "Paper Boats", false, {}, it) {} }
+        shot("loop") { Themed(SONGS[1]) { LoopPage(SONGS[1], Loop("", 48_000, 66_000, 3), true, { 55_000 }, 222_000, emptyList(), listOf("and the city left its lights on", "like it was waiting"), .85f, {}, {}, {}, {}, {}, {}, {}) } }
+        shot("loop-short", h = 720) { Themed(SONGS[4]) { LoopPage(SONGS[4], Loop("", 2_000, 9_000, 1), false, { 3_000 }, 200_000, emptyList(), emptyList(), 1f, {}, {}, {}, {}, {}, {}, {}) } }
+    }
+    @Test fun buds() {
+        @Composable fun card(content: @Composable () -> Unit) = Themed(SONGS[2]) { Column(Modifier.fillMaxSize().background(LocalTint.current.mid).padding(16.dp), Arrangement.spacedBy(14.dp)) { content() } }
+        shot("buds", h = 960) { card {
+            HeadphoneCard(Charge(85, 90, 60), Noise.CANCEL, false, false, false, true, "Bass Booster", {}, {}, {}, {})
+            HeadphoneCard(Charge(whole = 80), null, false, false, true, false, "Off", {}, {}, {}, {})
+            HeadphoneCard(Charge(), null, false, false, false, false, "Off", {}, {}, {}, null)
+            HeadphoneCard(Charge(15, 90), Noise.HEAR, false, true, false, false, "Off", {}, {}, {}, {})
+        } }
+    }
     @Test fun `fun`() {
         val why = listOf(Reason(Reason.Kind.LOVES, "Riverline", 41, cover("sun")), Reason(Reason.Kind.AFTER, "Paper Boats", art = cover("boat")), Reason(Reason.Kind.NEVER, art = cover("mono")))
         shot("why") { PlayerShot(Pane.COVER, 3); Themed(SONGS[3]) { WhyDrawer(SONGS[3], why, {}, {}, {}, {}) } }
@@ -267,6 +301,8 @@ class ShotTest {
         for (i in 0 until MONTH_CARDS) shot("month-$i") { Themed(SONGS[4]) { MonthPage(month, i, {}, {}) } }
         val q = Question(SONGS[0], listOf(SONGS[0], SONGS[5], SONGS[7], SONGS[2]))
         page("guess", 0) { GuessPage(q, 4, 10, 30, Asked.Playing, it, {}, {}) {} }
+        page("station", 0, 1000) { StationPage("Sumit’s Station", "Made for you", cover("sun"), SONGS, true, SONGS[1], true, it, {}, {}, {}, {}, {}) }
+        page("guess-short", 0, 760) { GuessPage(q, 4, 10, 30, Asked.Playing, PaddingValues(top = 88.dp, bottom = 210.dp), {}, {}) {} }
         page("guess-wrong", 0) { GuessPage(q, 4, 10, 30, Asked.Answered(SONGS[7]), it, {}, {}) {} }
         page("guess-done", 0, 1000) { GuessDone(8, 10, true, listOf(SONGS[5], SONGS[7]), null, it, {}, {}, {}) }
         page("guess-friend", 0, 1000) { GuessDone(7, 10, false, listOf(SONGS[5]), Round(emptyList(), 8, "Rahul"), it, {}, {}, {}) }
@@ -442,7 +478,7 @@ private fun HomeShot(private: Boolean = false, sky: SkyCard? = null, month: Stri
                 TopPick(TopPickKind.FEATURED_ARTIST, "Paper Boats and other tides", "Arko Dutta, Mitali Sen, Riverline", "Arko Dutta", images = listOf(cover("boat"), cover("rain"), cover("bird"))),
                 TopPick(TopPickKind.PERSONAL_STATION),
             ),
-            listenerName = "Sumit", onTopPickClick = { _, _ -> }, onTopPickLongPress = {}, onMoodClick = { _, _ -> }, onMoodsShowAll = {},
+            listenerName = "Sumit", onTopPickClick = { _, _, _ -> }, onTopPickLongPress = {}, onMoodClick = { _, _ -> }, onMoodsShowAll = {},
             newToYou = "New to you", radioLabel = "Radio", onRadio = {}, chips = listOf("Energize", "Workout", "Relax").map { HomeChip(it, it) }, onChipSelect = {}, onPrivateOff = {}.takeIf { private }, sky = sky, month = month,
         )
         ShotDock(0)

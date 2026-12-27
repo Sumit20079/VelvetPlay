@@ -1,5 +1,18 @@
 package com.music.velvet
 
+import androidx.compose.runtime.toMutableStateList
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import com.music.bitchord.playback.AudioCache
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -151,10 +164,11 @@ private fun MonthOver() {
 internal fun GuessHost(sent: Round?, host: OwnHost, contentPadding: PaddingValues) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val clips = remember { YearClipPlayer(context, scope) }
-    DisposableEffect(Unit) { host.pause(); onDispose { clips.release() } }
-
     var game by remember { mutableIntStateOf(0) }
+    val clips = remember(game) { GuessClips(context, scope) }
+    DisposableEffect(Unit) { host.pause(); onDispose {} }
+    DisposableEffect(clips) { onDispose { clips.release() } }
+
     var few by remember(game) { mutableStateOf(false) }
     // Only the first game is the one that was sent.
     val against = sent?.takeIf { game == 0 }
@@ -168,33 +182,37 @@ internal fun GuessHost(sent: Round?, host: OwnHost, contentPadding: PaddingValue
         few = value == null
     }
     var at by remember(game) { mutableIntStateOf(0) }
+    /** The songs in the order they are asked: one that is slow to arrive lets those that are ready go first. */
+    val all = remember(questions) { questions.orEmpty().toMutableStateList() }
     val right = remember(game) { mutableStateListOf<Song>() }
     val wrong = remember(game) { mutableStateListOf<Song>() }
     var asked by remember(game, at) { mutableStateOf<Asked>(Asked.Loading) }
     var play by remember { mutableStateOf<Job?>(null) }
 
-    val all = questions ?: return GuessWait(few, contentPadding, against != null)
+    if (questions == null) return GuessWait(few, contentPadding, against != null)
     if (at >= all.size) {
         val best = remember(game) { val before = AppSettings.note(BEST)?.toIntOrNull() ?: 0; (right.size > before).also { if (it) AppSettings.note(BEST, "${right.size}") } }
-        GuessDone(right.size, all.size, best, wrong, against, contentPadding, host.play, { Links.sendRound(context, all.map { it.song.videoId }, right.size, host.name.ifBlank { context.getString(R.string.app_name) }) }) { game++ }
+        val send: (() -> Unit)? = if (all.all { com.music.velvet.Guess.sendable(it.song) }) ({ Links.sendRound(context, all.map { it.song.videoId }, right.size, host.name.ifBlank { context.getString(R.string.app_name) }) }) else null
+        GuessDone(right.size, all.size, best, wrong, against, contentPadding, host.play, send) { game++ }
         return
     }
     val question = all[at]
-    suspend fun clipOf(song: Song): YearClipPlayer.Clip? {
-        val from = withTimeoutOrNull(6_000) { BestParts.startFor(context, song).startMs } ?: 40_000L
-        return clips.clipFor(song, from)
-    }
+    LaunchedEffect(all, at) { clips.keep(all.drop(at).map { it.song }) }
     fun hear() {
         play?.cancel()
         play = scope.launch {
-            val clip = clipOf(question.song) ?: run { asked = Asked.Lost; return@launch }
-            clips.play(clip)
-            if (!clips.heard()) { asked = Asked.Lost; return@launch }
+            var waited = 0
+            while (!clips.ready(all[at].song)) {
+                // Whichever is ready goes first, after a moment for the one whose turn it is.
+                val other = if (waited >= 1_500 || clips.lost(all[at].song)) (at + 1 until all.size).firstOrNull { clips.ready(all[it].song) } else null
+                if (other != null) { val late = all[at]; all[at] = all[other]; all[other] = late; continue }
+                if (waited >= 15_000 || all.drop(at).all { clips.lost(it.song) }) { asked = Asked.Lost; return@launch }
+                delay(50); waited += 50
+            }
+            clips.play(all[at].song)
             if (asked !is Asked.Answered) asked = Asked.Playing
-            // The next is got ready while this one is listened to.
-            all.getOrNull(at + 1)?.let { next -> launch { clipOf(next.song)?.let(clips::prime) } }
             delay(3_300)
-            clips.play(null)
+            clips.hush()
             if (asked == Asked.Playing) asked = Asked.Waiting
         }
     }
@@ -206,11 +224,87 @@ internal fun GuessHost(sent: Round?, host: OwnHost, contentPadding: PaddingValue
         },
         onAgain = { hear() },
         sent = against != null,
-        onNext = { play?.cancel(); clips.play(null); at++ },
+        onNext = { play?.cancel(); clips.hush(); at++ },
     )
 }
 
 private const val BEST = "velvet_guess_best"
+
+/**
+ * The openings of the songs still to be asked, each held ready on a player of
+ * its own, so that going to the next one or hearing one again never waits.
+ */
+private class GuessClips(private val context: Context, private val scope: CoroutineScope) {
+    private val starts = HashMap<String, Deferred<Long>>()
+    private val decks = HashMap<String, ExoPlayer>()
+    private val making = HashMap<String, Job>()
+    private val failed = HashSet<String>()
+    private val slots = Semaphore(3)
+    private var fade: Job? = null
+    private var on: ExoPlayer? = null
+
+    /** Where in it a song is best known by, all of them looked up at once and early. */
+    private fun startOf(song: Song) = starts.getOrPut(song.videoId) {
+        scope.async { slots.withPermit { withTimeoutOrNull(5_000) { BestParts.startFor(context, song).startMs } ?: 40_000L } }
+    }
+
+    /** Gets the first few of [songs] ready, and lets go of any song that isn't among them. */
+    fun keep(songs: List<Song>) {
+        val ids = songs.mapTo(HashSet()) { it.videoId }
+        for (id in decks.keys - ids) decks.remove(id)?.let { old -> if (old === on) { scope.launch { delay(FADE); old.release() } } else old.release() }
+        songs.forEach(::startOf)
+        for (song in songs.take(AHEAD)) if (song.videoId !in decks && song.videoId !in failed && making[song.videoId]?.isActive != true) {
+            making[song.videoId] = scope.launch { make(song, startOf(song).await()) }
+        }
+    }
+
+    private fun make(song: Song, startMs: Long) {
+        val source: MediaSource = when {
+            song.videoId.startsWith("content://") || song.videoId.startsWith("file://") -> DefaultMediaSourceFactory(context).createMediaSource(MediaItem.fromUri(song.videoId))
+            BestParts.isYouTubeId(song.videoId) -> AudioCache.opusShareSource(song.videoId)?.let { (factory, uri) -> DefaultMediaSourceFactory(factory).createMediaSource(MediaItem.fromUri(uri)) }
+            else -> null
+        } ?: run { failed += song.videoId; return }
+        val few = DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 6_000, 250, 250).setBackBuffer(8_000, true).build()
+        decks[song.videoId] = ExoPlayer.Builder(context).setLoadControl(few).build().apply {
+            setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+            volume = 0f
+            setMediaSource(source, startMs)
+            prepare()
+        }
+        from[song.videoId] = startMs
+    }
+    private val from = HashMap<String, Long>()
+
+    fun ready(song: Song) = decks[song.videoId]?.playbackState == Player.STATE_READY
+    fun lost(song: Song) = song.videoId in failed || decks[song.videoId]?.playerError != null
+
+    fun play(song: Song) {
+        val deck = decks[song.videoId] ?: return
+        fade?.cancel()
+        on?.takeIf { it !== deck }?.pause()
+        on = deck
+        val start = from[song.videoId] ?: 0L
+        if (kotlin.math.abs(deck.currentPosition - start) > 100) deck.seekTo(start)
+        deck.volume = 0f
+        deck.play()
+        fade = scope.launch { for (step in 1..10) { deck.volume = step / 10f; delay(25) } }
+    }
+
+    /** Fades what is heard out, and puts it back at its beginning to be heard again. */
+    fun hush() {
+        val deck = on ?: return
+        fade?.cancel()
+        fade = scope.launch {
+            for (step in 9 downTo 0) { deck.volume = step / 10f; delay(FADE / 10) }
+            deck.pause()
+            decks.entries.firstOrNull { it.value === deck }?.let { deck.seekTo(from[it.key] ?: 0L) }
+        }
+    }
+
+    fun release() { making.values.forEach { it.cancel() }; fade?.cancel(); decks.values.forEach { it.release() }; decks.clear() }
+
+    private companion object { const val AHEAD = 5; const val FADE = 250L }
+}
 
 // ---- Best parts mix ----
 
@@ -252,7 +346,7 @@ object BestMix {
 }
 
 /** What the pages that stand over everything ask of the player under them. */
-class OverHost(val player: PlayerState, val controller: MediaController?, val playAll: (List<Song>, String) -> Unit, val toggle: () -> Unit)
+class OverHost(val player: PlayerState, val controller: MediaController?, val playAll: (List<Song>, String) -> Unit, val toggle: () -> Unit, val lines: List<com.music.bitchord.data.lyrics.LyricLine> = emptyList(), /** Back to the full player. */ val open: () -> Unit = {})
 
 @Composable
 private fun BestOver(host: OverHost) {
@@ -321,6 +415,7 @@ private const val START = 5
 @Composable
 fun FunOver(host: OverHost) {
     BestOver(host)
+    LoopOver(host)
     MonthOver()
 }
 

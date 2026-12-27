@@ -168,6 +168,8 @@ fun FrostedTopBar(
     /** Circular back surface and no collapsing title, for artwork-led pages. */
     artworkPageChrome: Boolean = false,
     trailingTitle: String? = null,
+    /** The page's own name, standing beside the way back on a page with no room for it anywhere else. */
+    heading: String = "",
     onBack: (() -> Unit)? = null,
     refreshing: Boolean = false,
     // A lambda, not a value: the drag changes every frame, and reading it in
@@ -246,6 +248,10 @@ fun FrostedTopBar(
             // their large heading instead (LargePageTitle in :sharedUi).
             // The accessory takes everything from the leading gutter up to the
             // actions, which keep their own width at the trailing end.
+            if (heading.isNotEmpty()) Text(
+                heading, Modifier.align(Alignment.CenterStart).padding(start = BAR_GUTTER + TOP_CONTROL_SIZE + 14.dp, end = BAR_GUTTER),
+                color = Color.White, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
             val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
             Row(
                 modifier = Modifier

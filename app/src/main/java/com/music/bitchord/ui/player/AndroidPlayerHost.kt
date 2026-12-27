@@ -67,6 +67,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override val supportsAutoMixCanvas: Boolean get() = true
 
+    override val outputCard: @Composable (AudioOutputDevice, () -> Unit) -> Unit = { output, onDone -> com.music.velvet.HeadphonesHere(output, onDone) }
+
     override val settings: PlayerSettingsSource = object : PlayerSettingsSource {
         override val animatedCanvas get() = AppSettings.animatedCanvas
         override val disableArtistVideo get() = AppSettings.disableArtistVideo
