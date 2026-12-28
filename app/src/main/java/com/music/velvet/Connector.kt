@@ -19,6 +19,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -225,9 +226,11 @@ internal object Asked {
         "control" -> control(context, args.words("action"))
         "make_playlist" -> {
             val name = args.words("name").take(100)
-            val songs = songs(args.ids()).distinctBy { it.videoId }
-            LocalPlaylistStore.savePlaylist(name, songs)
-            "Made the playlist \"$name\" with ${songs.size} songs. It's in the app's Library."
+            // Files on the phone are kept in lists of their own, which hold on to where they are.
+            val (files, online) = songs(args.ids()).distinctBy { it.videoId }.partition { it.localUri != null }
+            if (online.isEmpty()) OfflinePlaylists.create(name, files) else LocalPlaylistStore.savePlaylist(name, online)
+            val left = if (online.isEmpty() || files.isEmpty()) "" else " ${files.size} left out: files on the phone and songs from YouTube Music can't share a playlist."
+            "Made the playlist \"$name\" with ${online.ifEmpty { files }.size} songs. It's in the app's Library.$left"
         }
         else -> throw Refused("This version of Velvet Play can't do that. An update may.")
     }
@@ -264,8 +267,9 @@ internal object Asked {
         "playlists" -> buildJsonArray {
             Smart.entries.forEach { add(buildJsonObject { put("id", it.id); put("name", it.label); put("about", it.detail) }) }
             LocalPlaylistStore.playlists.value.forEach { add(buildJsonObject { put("id", it.browseId); put("name", it.title); put("songs", it.songs.size) }) }
-            // Signed out there are none, and that is no fault.
-            YtMusicRepository.libraryPlaylists().getOrNull().orEmpty().forEach { item -> item.browseId?.let { add(buildJsonObject { put("id", it); put("name", item.title); put("about", item.subtitle) }) } }
+            OfflinePlaylists.playlists.value.filter { it.songs.isNotEmpty() }.forEach { add(buildJsonObject { put("id", it.browseId); put("name", it.title); put("songs", it.songs.size) }) }
+            // Signed out there are none, and out of reach the phone's own are still worth telling.
+            withTimeoutOrNull(12_000) { YtMusicRepository.libraryPlaylists().getOrNull() }.orEmpty().forEach { item -> item.browseId?.let { add(buildJsonObject { put("id", it); put("name", item.title); put("about", item.subtitle) }) } }
         }.toString()
         "liked" -> listed(YtMusicRepository.browseSongs(YtMusicRepository.LIKED_MUSIC).getOrElse { throw Refused("Liked songs come from their YouTube Music account, and the app isn't signed in or couldn't reach it.") }.songs)
         "most_played" -> listed(Smart.top(ListeningStats.heard(), 40))
@@ -277,6 +281,7 @@ internal object Asked {
     private suspend fun within(id: String): List<Song>? {
         Smart.ofId(id)?.let { return it.of(ListeningStats.heard()) }
         LocalPlaylistStore.getPlaylist(id)?.let { return it.songs }
+        OfflinePlaylists.get(id)?.let { return it.songs }
         if (looksLikeSong(id)) return null
         val got = if (id.startsWith("UC") || id.startsWith("MPLA")) YtMusicRepository.artistPage(id).map { it.songs } else YtMusicRepository.browseSongs(id).map { it.songs }
         return got.getOrNull()?.takeIf { it.isNotEmpty() }
@@ -360,7 +365,7 @@ internal object Asked {
     private suspend fun <T> player(context: Context, act: suspend (MediaController) -> T): T = withContext(Dispatchers.Main) {
         // Bound, not started: see WidgetTaps.
         val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
-        try { act(withTimeoutOrNull(5_000) { future.await() } ?: throw Refused("The player on the phone didn't open. Ask the person to open Velvet Play.")) } finally { MediaController.releaseFuture(future) }
+        try { act(withTimeoutOrNull(12_000) { future.await() } ?: throw Refused("The player on the phone didn't open. Ask the person to open Velvet Play.")) } finally { MediaController.releaseFuture(future) }
     }
 
     private fun listed(songs: List<Song>): String =
