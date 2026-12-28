@@ -4,11 +4,12 @@ A free, open-source music player for Android, with no ads. It plays YouTube Musi
 
 **[Download Velvet Play](https://sumit20079.github.io/VelvetPlay/)**
 
-![Two of the eight players, a moment coming back, and the widgets](docs/look.png)
+![Two of the players, a moment coming back, and the widgets](docs/look.png)
 
 ## What it does
 
-- **Eight players**: Velvet, Vinyl, Cassette, Lyrics first, Minimal, Classic, Quiet and Print. Each works sideways too.
+- **Nine players**: Velvet, Vinyl, Cassette, Lyrics first, Minimal, Classic, Quiet, Print and Film. Each works sideways too.
+- **Film** fills the screen with the song's clip or cover, and can play the music video behind it.
 - **Moments**: leave a note with a song while it plays. It comes back, taped to the cover, when the song does.
 - **Slowed + reverb**: one tap, or your own speed, pitch and room. For one song or all of them.
 - **Wake up with a song**: an alarm that starts quietly, rings without internet, and can bring another loved song every morning.
@@ -21,7 +22,7 @@ A free, open-source music player for Android, with no ads. It plays YouTube Musi
 - **Driving mode, floating lyrics, Private mode, Trip pack, Data meter**, and one link that lets a friend open your song in the app they use.
 - **For fun**: Guess the song, a mix of only the best parts, your month in five cards, and songs that match the weather.
 - **Fifteen widgets**: a record, a cassette, the lyrics line by line, a song of the day, your week and more.
-- **Your style**: six sets of letters, colours from the cover or one you pick, and eight app icons.
+- **Your style**: fifteen sets of letters, colours from the cover or one you pick, and twenty app icons, or a logo of your own.
 - **Your taste**: say what you want more of, less of, or never again. Home, radio and the queue follow it.
 - **New songs** from the artists you play most, in a notification.
 - **Playlists that fill themselves**: On repeat, Forgotten favourites and Late night.
