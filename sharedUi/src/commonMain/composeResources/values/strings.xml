@@ -353,6 +353,15 @@
     <string name="letters_sharp">Sharp</string>
     <string name="letters_book">Book</string>
     <string name="letters_hand">Handwritten</string>
+    <string name="letters_clean">Clean</string>
+    <string name="letters_wide">Wide</string>
+    <string name="letters_poster">Poster</string>
+    <string name="letters_elegant">Elegant</string>
+    <string name="letters_retro">Retro</string>
+    <string name="letters_bubble">Bubble</string>
+    <string name="letters_script">Script</string>
+    <string name="letters_type">Typewriter</string>
+    <string name="letters_pixel">Pixel</string>
     <string name="letters_phone">Your phone's</string>
     <string name="icon_midnight">Midnight</string>
     <string name="icon_sunset">Sunset</string>

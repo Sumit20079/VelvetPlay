@@ -1693,6 +1693,7 @@
     <string translatable="false" name="back_up_all">Back up everything</string>
     <string translatable="false" name="back_up_all_detail">Settings, taste and listening history, in one file</string>
     <string translatable="false" name="app_updates">Updates</string>
+    <string translatable="false" name="made_by">Made by Sumit</string>
     <string translatable="false" name="app_updates_latest">You have the newest version</string>
     <string translatable="false" name="app_updates_checking">Checking…</string>
     <string translatable="false" name="app_updates_found">Version %1$s is ready</string>

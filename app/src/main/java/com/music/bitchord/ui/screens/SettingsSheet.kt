@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Alarm
 import com.music.velvet.VideoStart
 import com.music.velvet.BestMix
@@ -644,6 +645,18 @@ fun SettingsScreen(
             if (!searching) AnimatedVisibility(advanced) {
                 Column {
                     SettingsCategoryList(onOpen = onOpenSection)
+                }
+            }
+
+            SearchableSettingsGroup(search) {
+                val madeBy = stringResource(R.string.made_by)
+                row(madeBy, "sumit", "about", "credit", "github", "author") {
+                    val context = LocalContext.current
+                    SettingsRow(
+                        title = madeBy, subtitle = MAKER, iconPainter = painterResource(R.drawable.ic_mark_small),
+                        trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(20.dp), Color.White.copy(alpha = .6f)) },
+                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://$MAKER"))) } },
+                    )
                 }
             }
         }
@@ -2597,6 +2610,9 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     FONT(R.string.font),
     VIDEO_START(R.string.video_start),
 }
+
+/** Where the app and the one who makes it are to be found. */
+private const val MAKER = "github.com/Sumit20079"
 
 /** Looks for a newer version when tapped, and says what came of it. */
 @Composable

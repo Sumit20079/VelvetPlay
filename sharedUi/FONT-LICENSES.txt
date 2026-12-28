@@ -2,6 +2,15 @@ Baloo 2 (round_*.ttf): Copyright 2019 The Baloo 2 Project Authors (https://githu
 Space Grotesk (sharp_*.ttf): Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 Fraunces (book_*.ttf): Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
 Patrick Hand (hand_*.ttf): Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)
+Outfit (clean_*.ttf): Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+Unbounded (wide_*.ttf): Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
+Oswald (poster_*.ttf): Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+Bodoni Moda (elegant_*.ttf): Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
+Shrikhand (retro_*.ttf): Copyright (c) 2015 Jonny Pinhorn (jonpinhorn.typedesign@gmail.com)
+Fredoka (bubble_*.ttf): Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+Caveat (script_*.ttf): Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+JetBrains Mono (type_*.ttf): Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Pixelify Sans (pixel_*.ttf): Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
 
 Copyright 2021 The Anek Project Authors (https://github.com/EkType/Anek)
 

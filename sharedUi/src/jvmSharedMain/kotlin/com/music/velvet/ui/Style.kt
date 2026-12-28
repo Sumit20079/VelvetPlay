@@ -8,7 +8,10 @@ import androidx.compose.runtime.setValue
 enum class Look { VELVET, VINYL, CASSETTE, LYRICS, MINIMAL, CLASSIC, QUIET, PRINT }
 
 /** What the app is lettered in. Bengali, Hindi and the rest fall back to the phone's own where a face has none. */
-enum class Lettering { VELVET, ROUND, SHARP, BOOK, HAND, PHONE }
+enum class Lettering(
+    /** Against the first face: some draw the same size much larger or smaller. */
+    val size: Float = 1f,
+) { VELVET, ROUND, SHARP, BOOK, HAND, CLEAN, WIDE(.82f), POSTER(1.04f), ELEGANT, RETRO, BUBBLE, SCRIPT(1.18f), TYPE(.9f), PIXEL, PHONE }
 
 /** How dark the page is. [COVER] sinks from the cover's own colour, the rest are plain greys down to pixels that are off. */
 enum class Shade { BLACK, MIDNIGHT, CHARCOAL, DIM, COVER }

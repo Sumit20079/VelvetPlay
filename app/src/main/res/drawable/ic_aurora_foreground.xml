@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn by tools/icons.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M12,52 C30,20 44,66 62,38 S92,30 100,20" android:strokeColor="#5936F0B0" android:strokeWidth="20" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M8,66 C30,36 46,80 66,50 S94,44 102,34" android:strokeColor="#4D7C6BFF" android:strokeWidth="18" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M8,44 C28,14 44,56 62,28 S92,20 100,10" android:strokeColor="#335CE1FF" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M34,40 L54,74" android:strokeColor="#EAFBFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M54,74 L74,40" android:strokeColor="#EAFBFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M46,37.5 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" android:fillColor="#B8FFDD" />
+</vector>

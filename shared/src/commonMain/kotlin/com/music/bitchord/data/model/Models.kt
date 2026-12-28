@@ -334,7 +334,7 @@ private fun isGoogleImageHost(url: String): Boolean {
         host == "googleusercontent.com" || host.endsWith(".googleusercontent.com")
 }
 
-internal fun isYouTubeThumbnailHost(url: String): Boolean {
+fun isYouTubeThumbnailHost(url: String): Boolean {
     val host = url.substringAfter("://", "")
         .ifEmpty { url.substringAfter("//", "") }
         .substringBefore('/')

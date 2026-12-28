@@ -67,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.model.isYouTubeThumbnailHost
+import androidx.compose.ui.layout.ScaleFactor
+import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.delay
 import com.music.bitchord.data.model.Song
 import coil3.compose.LocalPlatformContext
@@ -87,6 +90,31 @@ import com.music.bitchord.sharedui.resources.sharp_regular
 import com.music.bitchord.sharedui.resources.round_extrabold
 import com.music.bitchord.sharedui.resources.round_semibold
 import com.music.bitchord.sharedui.resources.round_regular
+import com.music.bitchord.sharedui.resources.clean_regular
+import com.music.bitchord.sharedui.resources.clean_semibold
+import com.music.bitchord.sharedui.resources.clean_extrabold
+import com.music.bitchord.sharedui.resources.wide_regular
+import com.music.bitchord.sharedui.resources.wide_semibold
+import com.music.bitchord.sharedui.resources.wide_extrabold
+import com.music.bitchord.sharedui.resources.poster_regular
+import com.music.bitchord.sharedui.resources.poster_semibold
+import com.music.bitchord.sharedui.resources.poster_extrabold
+import com.music.bitchord.sharedui.resources.elegant_regular
+import com.music.bitchord.sharedui.resources.elegant_semibold
+import com.music.bitchord.sharedui.resources.elegant_extrabold
+import com.music.bitchord.sharedui.resources.bubble_regular
+import com.music.bitchord.sharedui.resources.bubble_semibold
+import com.music.bitchord.sharedui.resources.bubble_extrabold
+import com.music.bitchord.sharedui.resources.script_regular
+import com.music.bitchord.sharedui.resources.script_semibold
+import com.music.bitchord.sharedui.resources.script_extrabold
+import com.music.bitchord.sharedui.resources.type_regular
+import com.music.bitchord.sharedui.resources.type_semibold
+import com.music.bitchord.sharedui.resources.type_extrabold
+import com.music.bitchord.sharedui.resources.pixel_regular
+import com.music.bitchord.sharedui.resources.pixel_semibold
+import com.music.bitchord.sharedui.resources.pixel_extrabold
+import com.music.bitchord.sharedui.resources.retro_regular
 import com.music.bitchord.ui.player.artworkPalette
 import com.music.bitchord.ui.player.cachedArtworkPalette
 import org.jetbrains.compose.resources.Font
@@ -226,17 +254,27 @@ fun face(lettering: Lettering = Style.lettering): FontFamily {
         Lettering.SHARP -> arrayOf(Font(Res.font.sharp_regular, FontWeight.W400), Font(Res.font.sharp_semibold, FontWeight.W600), Font(Res.font.sharp_extrabold, FontWeight.W800))
         Lettering.BOOK -> arrayOf(Font(Res.font.book_regular, FontWeight.W400), Font(Res.font.book_semibold, FontWeight.W600), Font(Res.font.book_extrabold, FontWeight.W800))
         Lettering.HAND -> arrayOf(Font(Res.font.hand_regular, FontWeight.W400))
+        Lettering.CLEAN -> arrayOf(Font(Res.font.clean_regular, FontWeight.W400), Font(Res.font.clean_semibold, FontWeight.W600), Font(Res.font.clean_extrabold, FontWeight.W800))
+        Lettering.WIDE -> arrayOf(Font(Res.font.wide_regular, FontWeight.W400), Font(Res.font.wide_semibold, FontWeight.W600), Font(Res.font.wide_extrabold, FontWeight.W800))
+        Lettering.POSTER -> arrayOf(Font(Res.font.poster_regular, FontWeight.W400), Font(Res.font.poster_semibold, FontWeight.W600), Font(Res.font.poster_extrabold, FontWeight.W800))
+        Lettering.ELEGANT -> arrayOf(Font(Res.font.elegant_regular, FontWeight.W400), Font(Res.font.elegant_semibold, FontWeight.W600), Font(Res.font.elegant_extrabold, FontWeight.W800))
+        Lettering.BUBBLE -> arrayOf(Font(Res.font.bubble_regular, FontWeight.W400), Font(Res.font.bubble_semibold, FontWeight.W600), Font(Res.font.bubble_extrabold, FontWeight.W800))
+        Lettering.SCRIPT -> arrayOf(Font(Res.font.script_regular, FontWeight.W400), Font(Res.font.script_semibold, FontWeight.W600), Font(Res.font.script_extrabold, FontWeight.W800))
+        Lettering.TYPE -> arrayOf(Font(Res.font.type_regular, FontWeight.W400), Font(Res.font.type_semibold, FontWeight.W600), Font(Res.font.type_extrabold, FontWeight.W800))
+        Lettering.PIXEL -> arrayOf(Font(Res.font.pixel_regular, FontWeight.W400), Font(Res.font.pixel_semibold, FontWeight.W600), Font(Res.font.pixel_extrabold, FontWeight.W800))
+        // A face for signs. The small print is set in the plain one, or nobody could read it.
+        Lettering.RETRO -> arrayOf(Font(Res.font.clean_regular, FontWeight.W400), Font(Res.font.clean_semibold, FontWeight.W600), Font(Res.font.retro_regular, FontWeight.W700), Font(Res.font.retro_regular, FontWeight.W800))
         Lettering.PHONE -> return FontFamily.Default
     }
     return remember(*fonts) { FontFamily(*fonts) }
 }
 
 /** Big and tight at the top, open at the bottom. */
-fun velvetType(family: FontFamily, spaced: Boolean = true): Typography {
+fun velvetType(family: FontFamily, spaced: Boolean = true, scale: Float = 1f): Typography {
     fun style(weight: Int, size: Double, spacing: Double = 0.0, line: Double = 1.24) = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight(weight),
-        fontSize = size.sp,
+        fontSize = (size * scale).sp,
         letterSpacing = if (spaced) spacing.em else 0.em,
         lineHeight = line.em,
     )
@@ -317,6 +355,15 @@ internal fun coverAt(url: String?, spare: String?, turn: Int, px: Int? = null): 
 internal fun Song.still(): String? = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg".takeIf { YOUTUBE_ID.matches(videoId) }
 private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
 
+/** YouTube's 4:3 pictures are a 16:9 one between two black bars. Cropped to what is between them. */
+private object InsideBars : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+        val barred = srcSize.width / srcSize.height in 1.3f..1.37f
+        val inside = if (barred) Size(srcSize.width, srcSize.width * 9 / 16) else srcSize
+        return ContentScale.Crop.computeScaleFactor(inside, dstSize)
+    }
+}
+
 /** A cover, with the app's own soft corners. */
 @Composable
 fun Cover(url: String?, px: Int, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(20.dp), spare: String? = null) {
@@ -329,7 +376,7 @@ fun Cover(url: String?, px: Int, modifier: Modifier = Modifier, shape: Shape = R
             model = coverAt(url, spare, turn, px),
             onError = { failed = turn },
             contentDescription = null,
-            contentScale = ContentScale.Crop,
+            contentScale = if (coverAt(url, spare, turn, px)?.let(::isYouTubeThumbnailHost) == true) InsideBars else ContentScale.Crop,
             colorFilter = if (Style.dimCovers) DUSK else null,
             modifier = modifier.clip(shape).background(LocalTint.current.lift.copy(alpha = .55f)),
         )

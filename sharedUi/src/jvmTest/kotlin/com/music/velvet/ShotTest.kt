@@ -209,6 +209,13 @@ class ShotTest {
     @Test fun menu() = shot("menu") { MenuShot() }
 
     @Test fun style() = shot("style", h = 1830) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { StylePage(SONGS[1], PaddingValues(top = 80.dp), true, {}, false, {}, {}, {}) } } }
+    /** Every player in small, side by side: no two may look alike. */
+    @Test fun previews() = shot("previews", w = 1240, h = 520) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { StylePage(SONGS[1], PaddingValues(top = 20.dp), true, {}, false, {}, {}, {}) } } }
+    /** The app in each lettering, headings and small print both. */
+    @Test fun letterings() {
+        for (letters in com.music.velvet.ui.Lettering.entries.drop(5).dropLast(1)) { Style.wear(letters); shot("letters-${letters.name.lowercase()}", w = 360, h = 800) { LibraryShot() } }
+        Style.wear(com.music.velvet.ui.Lettering.VELVET)
+    }
     @Test fun taste() = shot("taste", h = 1830) {
         Themed(SONGS[4]) {
             Taste.open(null) {}
@@ -444,7 +451,7 @@ internal val SONGS = listOf(
 internal fun Themed(song: Song?, content: @Composable () -> Unit) {
     val tint = rememberTint(song?.thumbnailUrl)
     CompositionLocalProvider(LocalTint provides tint) {
-        MaterialTheme(tint.colorScheme(), typography = velvetType(face()), content = content)
+        MaterialTheme(tint.colorScheme(), typography = velvetType(face(), scale = com.music.velvet.ui.Style.lettering.size), content = content)
     }
 }
 

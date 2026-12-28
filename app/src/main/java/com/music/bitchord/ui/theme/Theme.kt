@@ -48,7 +48,7 @@ fun BitChordTheme(content: @Composable () -> Unit) {
         MaterialTheme(
             colorScheme = tint.colorScheme(),
             // Persian letters join, so nothing may be set tight or open.
-            typography = if (isPersian) velvetType(Vazirmatn, spaced = false) else velvetType(face()),
+            typography = if (isPersian) velvetType(Vazirmatn, spaced = false) else velvetType(face(), scale = Style.lettering.size),
             content = content,
         )
     }

@@ -15,7 +15,19 @@ enum class AppIcon(val alias: String, val iconRes: Int) {
     Honey("LauncherHoney", R.mipmap.ic_honey),
     Paper("LauncherPaper", R.mipmap.ic_paper),
     Ink("LauncherInk", R.mipmap.ic_ink),
-    Record("LauncherRecord", R.mipmap.ic_record);
+    Record("LauncherRecord", R.mipmap.ic_record),
+    Headphones("LauncherHeadphones", R.mipmap.ic_phones),
+    Cassette("LauncherCassette", R.mipmap.ic_cassette),
+    Bars("LauncherBars", R.mipmap.ic_bars),
+    Pixel("LauncherPixel", R.mipmap.ic_pixel),
+    Valley("LauncherValley", R.mipmap.ic_valley),
+    Waves("LauncherWaves", R.mipmap.ic_waves),
+    Stripes("LauncherStripes", R.mipmap.ic_stripes),
+    Candy("LauncherCandy", R.mipmap.ic_candy),
+    Gold("LauncherGold", R.mipmap.ic_gold),
+    Tube("LauncherTube", R.mipmap.ic_tube),
+    Heart("LauncherHeart", R.mipmap.ic_heart),
+    Aurora("LauncherAurora", R.mipmap.ic_aurora);
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "com.music.bitchord.$alias")

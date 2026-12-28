@@ -39,6 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.aspectRatio
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.*
@@ -95,8 +100,9 @@ fun StylePage(
                     Arrangement.Center,
                     Alignment.CenterHorizontally,
                 ) {
-                    Text("Aa", color = ink, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = face(letters), fontWeight = FontWeight.W800))
-                    Text(stringResource(letters.label), color = ink.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium.copy(fontFamily = face(letters)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Each face stands at its own height; a box of one height keeps the row of names level.
+                    Box(Modifier.height(44.dp), Alignment.Center) { Text("Aa", color = ink, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = face(letters), fontWeight = FontWeight.W800, fontSize = (34 * letters.size).sp, lineHeight = 1.1.em, letterSpacing = 0.em)) }
+                    Box(Modifier.height(22.dp).padding(horizontal = 6.dp), Alignment.Center) { FitText(stringResource(letters.label), color = ink.copy(alpha = .8f), style = MaterialTheme.typography.labelMedium.copy(fontFamily = face(letters), fontSize = (13 * letters.size).sp)) }
                 }
             }
         }
@@ -153,6 +159,7 @@ private fun Section(name: StringResource) =
 @Composable
 private fun LookPreview(look: Look, song: Song, art: String?) {
     val tint = LocalTint.current
+    if (look.clean) return CleanPreview(look, art)
     Box(Modifier.fillMaxWidth().height(if (look == Look.LYRICS) 162.dp else 132.dp), Alignment.Center) {
         when (look) {
             Look.VELVET -> Cover(art, 400, Modifier.fillMaxSize().melt(.5f), RoundedCornerShape(0.dp))
@@ -174,6 +181,48 @@ private fun LookPreview(look: Look, song: Song, art: String?) {
         }
     }
 }
+
+/**
+ * The two bare looks, each laid out as its player is. Quiet: the cover in a
+ * margin, the bar on one line with the buttons round one big one. Print: the
+ * cover edge to edge with the bar under it, play beside the title, and the
+ * words on a card coming up from below.
+ */
+@Composable
+private fun CleanPreview(look: Look, art: String?) {
+    val tint = LocalTint.current
+    val light = lerp(tint.accent, Color.White, .4f)
+    val faint = Color.White.copy(alpha = .5f)
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.deep, Color.Black, Color.Black)))) {
+        if (look == Look.QUIET) Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 11.dp), Arrangement.SpaceBetween) { Bar(.1f, 3, faint); Bar(.12f, 3, faint) }
+            Cover(art, 400, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(11.dp))
+            Spacer(Modifier.height(13.dp))
+            Bar(.62f, 8, Color.White)
+            Spacer(Modifier.height(5.dp))
+            Bar(.36f, 5, faint)
+            Spacer(Modifier.height(11.dp))
+            Box(Modifier.fillMaxWidth(), Alignment.CenterStart) { Bar(1f, 3, Color.White.copy(alpha = .2f)); Bar(.34f, 3, light) }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Dot(7, faint); Dot(9, Color.White); Dot(34, light); Dot(9, Color.White); Dot(7, faint)
+            }
+        } else Column(Modifier.fillMaxSize()) {
+            Cover(art, 400, Modifier.padding(start = 9.dp, end = 9.dp, top = 9.dp).fillMaxWidth().aspectRatio(1f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
+            Box(Modifier.fillMaxWidth().padding(start = 9.dp, end = 9.dp, top = 6.dp), Alignment.CenterStart) { Bar(1f, 3, Color.White.copy(alpha = .2f)); Bar(.34f, 3, light) }
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) { Bar(.86f, 8, Color.White); Bar(.55f, 5, faint) }
+                Dot(26, light)
+            }
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(48.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(tint.mid).padding(horizontal = 11.dp, vertical = 11.dp), Arrangement.spacedBy(6.dp)) {
+                Bar(.7f, 6, Color.White); Bar(.88f, 6, Color.White.copy(alpha = .38f)); Bar(.6f, 6, Color.White.copy(alpha = .38f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Dot(size: Int, colour: Color) = Box(Modifier.size(size.dp).clip(CircleShape).background(colour))
 
 @Composable
 private fun Bar(width: Float, height: Int, colour: Color) = Box(Modifier.fillMaxWidth(width).height(height.dp).clip(RoundedCornerShape(4.dp)).background(colour))
@@ -200,5 +249,14 @@ private val Lettering.label get() = when (this) {
     Lettering.SHARP -> Res.string.letters_sharp
     Lettering.BOOK -> Res.string.letters_book
     Lettering.HAND -> Res.string.letters_hand
+    Lettering.CLEAN -> Res.string.letters_clean
+    Lettering.WIDE -> Res.string.letters_wide
+    Lettering.POSTER -> Res.string.letters_poster
+    Lettering.ELEGANT -> Res.string.letters_elegant
+    Lettering.RETRO -> Res.string.letters_retro
+    Lettering.BUBBLE -> Res.string.letters_bubble
+    Lettering.SCRIPT -> Res.string.letters_script
+    Lettering.TYPE -> Res.string.letters_type
+    Lettering.PIXEL -> Res.string.letters_pixel
     Lettering.PHONE -> Res.string.letters_phone
 }
