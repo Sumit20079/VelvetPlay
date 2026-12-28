@@ -187,7 +187,7 @@ class ShotTest {
     @Test fun playerQueue() = shot("player-queue") { PlayerShot(Pane.QUEUE) }
 
     @Test fun looks() = Look.entries.forEach { look -> shot("look-${look.name.lowercase()}", frames = 30) { PlayerShot(null, look.ordinal % 5, look) } }
-    @Test fun looksOpen() = listOf(Look.VINYL, Look.MINIMAL, Look.QUIET, Look.PRINT).forEach { look -> shot("open-${look.name.lowercase()}", frames = 30) { PlayerShot(Pane.QUEUE, 2, look) } }
+    @Test fun looksOpen() = listOf(Look.VINYL, Look.MINIMAL, Look.QUIET, Look.PRINT, Look.FILM).forEach { look -> shot("open-${look.name.lowercase()}", frames = 30) { PlayerShot(Pane.QUEUE, 2, look) } }
     @Test fun looksSideways() = listOf(Look.VELVET, Look.VINYL, Look.CASSETTE, Look.LYRICS).forEach { look ->
         shot("wide-${look.name.lowercase()}", w = 915, h = 412, frames = 30) { PlayerShot(null, 1, look, wide = true) }
     }
@@ -210,11 +210,20 @@ class ShotTest {
 
     @Test fun style() = shot("style", h = 1830) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { StylePage(SONGS[1], PaddingValues(top = 80.dp), true, {}, false, {}, {}, {}) } } }
     /** Every player in small, side by side: no two may look alike. */
-    @Test fun previews() = shot("previews", w = 1240, h = 520) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { StylePage(SONGS[1], PaddingValues(top = 20.dp), true, {}, false, {}, {}, {}) } } }
+    @Test fun previews() = shot("previews", w = 1390, h = 520) { Themed(SONGS[1]) { Box(Modifier.fillMaxSize().velvetPage()) { StylePage(SONGS[1], PaddingValues(top = 20.dp), true, {}, false, {}, {}, {}) } } }
     /** The app in each lettering, headings and small print both. */
     @Test fun letterings() {
         for (letters in com.music.velvet.ui.Lettering.entries.drop(5).dropLast(1)) { Style.wear(letters); shot("letters-${letters.name.lowercase()}", w = 360, h = 800) { LibraryShot() } }
         Style.wear(com.music.velvet.ui.Lettering.VELVET)
+    }
+    @Test fun film() {
+        for (at in listOf(1, 3, 4)) shot("film-$at", w = 360, h = 800) { PlayerShot(Pane.COVER, at, Look.FILM) }
+        shot("film-words", w = 360, h = 800) { PlayerShot(Pane.LYRICS, 3, Look.FILM) }
+        shot("film-queue", w = 360, h = 800) { PlayerShot(Pane.QUEUE, 3, Look.FILM) }
+        shot("film-wide", w = 915, h = 412) { PlayerShot(Pane.COVER, 3, Look.FILM, wide = true) }
+        Style.wear(Look.FILM)
+        page("film-style", 1, 915) { StylePage(SONGS[1], it, true, {}, false, {}, {}, {}) }
+        Style.wear(Look.VELVET)
     }
     @Test fun taste() = shot("taste", h = 1830) {
         Themed(SONGS[4]) {
@@ -291,7 +300,7 @@ class ShotTest {
     @Test fun next() {
         val zone = java.time.ZoneId.of("Asia/Kolkata"); val eve = java.time.ZonedDateTime.of(2026, 12, 27, 23, 18, 0, 0, zone)
         val wake = Wake(on = true, song = Packed.of(SONGS[0]))
-        @Composable fun set(w: Wake, saved: Boolean, silent: Boolean, hidden: Boolean, whole: Boolean, pad: PaddingValues) = WakePage(w, eve, whole, saved, silent, hidden, pad, {}, {}, {}, {}, {}, {}, {}) {}
+        @Composable fun set(w: Wake, saved: Boolean, silent: Boolean, hidden: Boolean, whole: Boolean, pad: PaddingValues) = WakePage(w, eve, whole, saved, silent, hidden, hidden, pad, {}, {}, {}, {}, {}, {}, {}, {}, {}) {}
         page("wake", 0) { set(wake, true, false, false, false, it) }
         page("wake-warn", 0, 1100) { set(wake.copy(days = emptySet(), fresh = true), false, true, true, true, it) }
         page("wake-off", 3) { set(Wake(), false, false, false, false, it) }
@@ -336,9 +345,9 @@ class ShotTest {
         shot("home-sky") { HomeShot(sky = SkyCard(Sky.RAIN, "Kolkata", SONGS), month = "December") }
         page("best-wait", 2) { BestWait(5, false, it) }
         val sky = SkyCard(Sky.RAIN, "Kolkata", SONGS)
-        page("sky", 1) { SkyPage(true, {}, "Kolkata", false, false, {}, setOf(Sky.RAIN, Sky.STORM, Sky.HOT), {}, sky, it) {} }
-        page("sky-off", 1) { SkyPage(false, {}, null, false, false, {}, Sky.entries.toSet(), {}, null, it) {} }
-        page("sky-type", 1) { SkyPage(true, {}, null, true, false, {}, Sky.entries.toSet(), {}, null, it) {} }
+        page("sky", 1) { SkyPage(true, {}, "Kolkata", false, false, true, false, {}, {}, setOf(Sky.RAIN, Sky.STORM, Sky.HOT), {}, sky, it) {} }
+        page("sky-off", 1) { SkyPage(false, {}, null, false, false, false, false, {}, {}, Sky.entries.toSet(), {}, null, it) {} }
+        page("sky-type", 1) { SkyPage(true, {}, null, false, false, false, true, {}, {}, Sky.entries.toSet(), {}, null, it) {} }
     }
     @Test fun logo() {
         val photo = org.jetbrains.skia.Image.makeFromEncoded(File("/tmp/covers/neon.png").readBytes()).toComposeImageBitmap()

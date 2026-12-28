@@ -87,6 +87,14 @@ interface PlayerHost {
     @Composable
     fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) = Unit
 
+    /**
+     * The music video of [song], silent, filling these bounds behind the player.
+     * The song goes on as it was. Draws nothing where there is no video, or
+     * until its first frame has landed.
+     */
+    @Composable
+    fun MusicVideoBehind(song: Song, modifier: Modifier) = Unit
+
     /** Whether [videoId] shows its picture, rather than playing as audio by the listener's choice. */
     fun showsMusicVideoPicture(videoId: String): Boolean = true
 

@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.screens
 
+import org.jetbrains.compose.resources.stringResource as sharedString
+import com.music.bitchord.sharedui.resources.Res as SharedRes
+import com.music.bitchord.sharedui.resources.awake_party
+import com.music.bitchord.ui.components.PAGE_GUTTER
+import com.music.velvet.ui.KeepAwake
+import com.music.velvet.rememberAwakeAsk
 import com.music.bitchord.ui.icons.SfIcons
 import android.content.Intent
 import android.text.format.DateFormat
@@ -505,6 +511,10 @@ fun ListenTogetherScreen(
                 },
             )
         } else {
+            // Said here, once in one, rather than put in the way of starting it.
+            rememberAwakeAsk("party")?.let { ask ->
+                KeepAwake(sharedString(SharedRes.string.awake_party), ask.allow, ask.refuse, Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 14.dp))
+            }
             InAParty(
                 state = state,
                 onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },

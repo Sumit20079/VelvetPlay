@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.player
 
+import com.music.velvet.ui.Look
+import com.music.velvet.ui.Style
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.aspectRatio
 import com.music.velvet.ui.Words
 import com.music.velvet.ui.Transport
@@ -248,7 +252,10 @@ fun NowPlayingScreen(
         return
     }
 
+    // In the look whose picture fills the phone, a music video fills it too.
+    val film = Style.look == Look.FILM && !sideways
     val clip = rememberCanvasArtwork(song).takeUnless { video }
+    val behind = film && !video && clip == null && filmVideoAllowed(song)
     Player(
         song = song,
         queue = queue,
@@ -317,10 +324,31 @@ fun NowPlayingScreen(
         },
         overlays = overlays,
         sideways = sideways,
-        video = if (video) { { room -> VideoPicture(song, room, fill) { drawer = Drawer.QUALITY } } } else null,
-        moving = clip?.let { { m -> CanvasArtworkPlayer(canvas = it, isPlaying = isPlaying, bottomFade = .5f, modifier = m) } },
+        corner = if (film && video) { { VideoCornerControls(fullscreen = false, onToggleFullscreen = fill, onOpenQuality = { drawer = Drawer.QUALITY }, modifier = it) } } else null,
+        video = if (video && !film) { { room -> VideoPicture(song, room, fill) { drawer = Drawer.QUALITY } } } else null,
+        moving = when {
+            film && video -> { m -> MusicVideoSurface(song.videoId, m, fit = false) }
+            clip != null -> { m -> CanvasArtworkPlayer(canvas = clip, isPlaying = isPlaying, bottomFade = if (film) 0f else .5f, modifier = m) }
+            behind -> { m -> PlayerPlatform.host.MusicVideoBehind(song, m) }
+            else -> null
+        },
     )
 }
+
+/**
+ * Whether [song] may have its music video behind the player: the listener turned
+ * that on, this connection may carry it, and the search for a short clip, which
+ * is looped and far smaller, has had its chance.
+ */
+@Composable
+private fun filmVideoAllowed(song: Song): Boolean {
+    val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
+    val onMobile by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
+    val waited by produceState(false, song.videoId) { value = false; delay(CLIP_CHANCE_MS); value = true }
+    return Style.filmVideo && waited && (metered != true || onMobile)
+}
+
+private const val CLIP_CHANCE_MS = 3_000L
 
 /** The music video in the cover's place, with full screen and its quality in the corner. */
 @Composable

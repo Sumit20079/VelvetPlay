@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.data.YtMusicRepository
 import android.content.Context
 import android.view.TextureView
 import android.view.ViewGroup
@@ -331,9 +332,38 @@ object MusicVideoEngine {
         }
     }
 
-    /** The track the picture should be of: the controller's, when it is a music video. */
+    /** A song playing as itself, and the video whose picture goes behind it. See [AndroidMusicVideoBehind]. */
+    private var behind: Pair<String, String>? = null
+
+    /** Where a moment of the song is in the video behind it, as YouTube pairs the two. */
+    private var map: ((Long) -> Long)? = null
+
+    fun putBehind(songId: String, videoId: String) {
+        behind = songId to videoId
+        map = YtMusicRepository.versionTimeMap(songId, videoId)?.let { it::map }
+        refresh()
+    }
+
+    fun takeBehind(songId: String) {
+        if (behind?.first != songId) return
+        behind = null
+        map = null
+        refresh()
+    }
+
+    /** Where the picture should be now. A video shorter than its song starts over rather than stopping on its last frame. */
+    private fun heardAt(audio: Player): Long {
+        val at = audio.currentPosition.coerceAtLeast(0L)
+        if (behind == null) return at
+        val length = player?.duration?.takeIf { it > 0 && it != C.TIME_UNSET }
+        val there = map?.invoke(at) ?: at
+        return if (length != null && length > LEAST_LOOP_MS) there.mod(length) else there
+    }
+
+    /** The track the picture should be of: the controller's, when it is a music video, or the one put [behind] it. */
     private fun wanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
+        behind?.let { (songId, videoId) -> if (song.videoId == songId) return song.copy(videoId = videoId, isVideo = true).takeIf { videoId !in noPicture } }
         return song.takeIf {
             it.isVideo && it.videoId !in noPicture && MusicOnlyPlayback.showsPicture(it.videoId)
         }
@@ -373,6 +403,8 @@ object MusicVideoEngine {
     /** The height asked for: the held one, else what Auto opens at for this connection. */
     private fun capFor(videoId: String): Int {
         val metered = AppSettings.meteredConnection.value == true
+        // Half in the dark under the buttons, nobody can tell; and it is not what was asked to be watched.
+        if (behind?.second == videoId) return METERED_HEIGHT.takeIf { metered } ?: BEHIND_HEIGHT
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
         val held = _quality.value.held ?: return auto
         return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
@@ -557,7 +589,7 @@ object MusicVideoEngine {
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
-            val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            val start = controller?.let(::heardAt) ?: 0L
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
@@ -607,9 +639,9 @@ object MusicVideoEngine {
     private fun sync() {
         val audio = controller ?: return
         val exo = player ?: return
-        if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+        if (loadedId == null || exo.playbackState == Player.STATE_IDLE || (exo.playbackState == Player.STATE_ENDED && behind == null)) return
         val speed = audio.playbackParameters.speed
-        val audioPos = audio.currentPosition
+        val audioPos = heardAt(audio)
         val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
@@ -648,6 +680,8 @@ object MusicVideoEngine {
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
     private const val AUTO_HEIGHT = 1080
     private const val METERED_HEIGHT = 480
+    private const val BEHIND_HEIGHT = 720
+    private const val LEAST_LOOP_MS = 20_000L
     private const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */
@@ -687,6 +721,25 @@ object MusicVideoEngine {
 }
 
 /**
+ * [song]'s music video behind the player, for the look whose picture fills the
+ * phone. Only the picture: the song isn't swapped for the video's sound. A song
+ * that is a music video already, heard under its cover, is its own.
+ */
+@Composable
+internal fun AndroidMusicVideoBehind(song: Song, modifier: Modifier) {
+    var videoId by remember(song.videoId) { mutableStateOf(song.videoId.takeIf { song.isVideo }) }
+    LaunchedEffect(song.videoId) {
+        if (videoId == null) videoId = withContext(Dispatchers.IO) { runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull() }?.videoId
+    }
+    val id = videoId ?: return
+    DisposableEffect(song.videoId, id) {
+        MusicVideoEngine.putBehind(song.videoId, id)
+        onDispose { MusicVideoEngine.takeBehind(song.videoId) }
+    }
+    AndroidMusicVideo(id, fit = false, onRenderedChanged = {}, modifier = modifier, watched = false)
+}
+
+/**
  * Where the playing music video shows: [videoId]'s picture, fitted into or
  * cropped to these bounds. Shows nothing until a frame of that video has
  * landed here, so a caller keeps its still artwork underneath and the picture
@@ -701,6 +754,8 @@ internal fun AndroidMusicVideo(
     modifier: Modifier,
     /** Which surface wins when two are mounted: the full player's, over the mini player's. */
     priority: Int = 1,
+    /** Whether watching it keeps the screen on. Not a picture behind something else. */
+    watched: Boolean = true,
 ) {
     val foreground = rememberIsForeground()
     var view by remember { mutableStateOf<TextureView?>(null) }
@@ -718,7 +773,7 @@ internal fun AndroidMusicVideo(
 
     // A video being watched keeps the screen awake, as any video player does —
     // only while it plays, and only on the surface its frames are reaching.
-    val awake = rendered && playing
+    val awake = watched && rendered && playing
     LaunchedEffect(view, awake) { view?.keepScreenOn = awake }
 
     val report by rememberUpdatedState(onRenderedChanged)

@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** What the player looks like. Each does the same things. */
-enum class Look { VELVET, VINYL, CASSETTE, LYRICS, MINIMAL, CLASSIC, QUIET, PRINT }
+enum class Look { VELVET, VINYL, CASSETTE, LYRICS, MINIMAL, CLASSIC, QUIET, PRINT, FILM }
 
 /** What the app is lettered in. Bengali, Hindi and the rest fall back to the phone's own where a face has none. */
 enum class Lettering(
@@ -35,6 +35,9 @@ object Style {
         private set
     var dimCovers by mutableStateOf(false)
         private set
+    /** In [Look.FILM], whether a song without a clip shows its music video. Off until asked for: it costs far more than the song. */
+    var filmVideo by mutableStateOf(false)
+        private set
     /** Black from nine at night until six, whatever is chosen for the day. */
     var blackAtNight by mutableStateOf(false)
         private set
@@ -54,6 +57,7 @@ object Style {
         shade = Shade.entries.firstOrNull { it.name == read(SHADE) } ?: Shade.COVER
         coverAccent = read(ACCENT) != "no"
         dimCovers = read(DIM) == "yes"
+        filmVideo = read(FILM) == "yes"
         blackAtNight = read(NIGHT) == "yes"
     }
 
@@ -64,12 +68,14 @@ object Style {
     fun wear(shade: Shade) { this.shade = shade; save(SHADE, shade.name) }
     fun coverAccent(on: Boolean) { coverAccent = on; save(ACCENT, if (on) null else "no") }
     fun dimCovers(on: Boolean) { dimCovers = on; save(DIM, if (on) "yes" else null) }
+    fun filmVideo(on: Boolean) { filmVideo = on; save(FILM, if (on) "yes" else null) }
     fun blackAtNight(on: Boolean) { blackAtNight = on; save(NIGHT, if (on) "yes" else null) }
 
     private const val SHADE = "velvet_shade"
     private const val ACCENT = "velvet_shade_accent"
     private const val DIM = "velvet_shade_covers"
     private const val NIGHT = "velvet_shade_night"
+    private const val FILM = "velvet_film_video"
     private const val LOOK = "velvet_look"
     private const val LETTERING = "velvet_lettering"
     private const val HUE = "velvet_hue"

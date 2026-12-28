@@ -1,5 +1,6 @@
 package com.music.velvet.ui
 
+import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -527,6 +528,11 @@ fun SkyPage(
     /** Whether the last one typed couldn't be found. */
     lost: Boolean,
     finding: Boolean,
+    /** Whether the city is the one the phone is in. */
+    here: Boolean,
+    /** Whether the phone was asked and couldn't, or may not, say. */
+    unknown: Boolean,
+    onHere: () -> Unit,
     onCity: (String) -> Unit,
     wanted: Set<Sky>,
     onWanted: (Set<Sky>) -> Unit,
@@ -535,7 +541,7 @@ fun SkyPage(
     onPlay: (SkyCard) -> Unit,
 ) {
     val tint = LocalTint.current
-    var typing by remember(city) { mutableStateOf(city == null) }
+    var typing by remember(city, here) { mutableStateOf(city == null) }
     var text by remember(city) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(typing, on) { if (typing && on && city != null) { delay(150); runCatching { focus.requestFocus() } } }
@@ -569,7 +575,9 @@ fun SkyPage(
                         },
                     )
                     if (finding) CircularProgressIndicator(Modifier.padding(horizontal = 14.dp).size(24.dp), tint.accent, 3.dp) else Pill(stringResource(Res.string.sky_find), true, onClick = ::go)
-                } else SettingRow(city.orEmpty(), Icons.Rounded.LocationCity, trailing = { Pill(stringResource(Res.string.sky_change)) { typing = true } })
+                } else SettingRow(city.orEmpty(), Icons.Rounded.LocationCity, if (here) stringResource(Res.string.sky_follows) else null, trailing = { Pill(stringResource(Res.string.sky_change)) { typing = true } })
+                if (typing && !here && !finding) SettingRow(stringResource(Res.string.sky_here), Icons.Rounded.NearMe, stringResource(Res.string.sky_here_detail), onClick = onHere)
+                if (unknown) Text(stringResource(Res.string.sky_unknown), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), Color(0xFFFFB39C), style = MaterialTheme.typography.bodyMedium)
                 if (lost) Text(stringResource(Res.string.sky_no_city), Modifier.padding(horizontal = 20.dp, vertical = 4.dp), Color(0xFFFFB39C), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(Res.string.sky_note), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp), Color.White.copy(alpha = .7f), style = MaterialTheme.typography.bodyMedium)
             }

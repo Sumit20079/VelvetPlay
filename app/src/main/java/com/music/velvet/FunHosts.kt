@@ -1,5 +1,18 @@
 package com.music.velvet
 
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.content.getSystemService
+import androidx.core.location.LocationManagerCompat
+import android.os.CancellationSignal
+import android.location.LocationManager
+import android.location.Location
+import android.location.Geocoder
+import android.content.pm.PackageManager
+import android.annotation.SuppressLint
+import android.Manifest
 import androidx.compose.runtime.toMutableStateList
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -421,11 +434,16 @@ fun FunOver(host: OverHost) {
 
 // ---- Rain songs ----
 
-/** The weather in a city they typed, and songs to go with it. Asks nothing of the phone about where it is. */
+/**
+ * The weather in a city, and songs to go with it. The city is the one they
+ * typed, or, if they would rather, the one the phone is in: read roughly, cut to
+ * about ten kilometres before it is sent for the weather, and kept nowhere else.
+ */
 object Weather {
     private const val ON = "velvet_sky"
     private const val CITY = "velvet_sky_city"
     private const val WANTED = "velvet_sky_for"
+    private const val HERE = "velvet_sky_here"
     private const val STALE = 25 * 60_000L
 
     data class City(val name: String, val lat: Double, val lon: Double)
@@ -438,11 +456,15 @@ object Weather {
     val wanted: StateFlow<Set<Sky>> = _wanted.asStateFlow()
     private val _card = MutableStateFlow<SkyCard?>(null)
     val card: StateFlow<SkyCard?> = _card.asStateFlow()
+    private val _here = MutableStateFlow(false)
+    /** Whether the city follows the phone. */
+    val here: StateFlow<Boolean> = _here.asStateFlow()
     private var asked = 0L
     private var said: Pair<Int, Double>? = null
 
     fun open() {
         _on.value = AppSettings.note(ON) == "yes"
+        _here.value = AppSettings.note(HERE) == "yes"
         _city.value = AppSettings.note(CITY)?.split('\n')?.takeIf { it.size == 3 }?.let { (n, a, b) -> City(n, a.toDoubleOrNull() ?: return@let null, b.toDoubleOrNull() ?: return@let null) }
         AppSettings.note(WANTED)?.let { kept -> _wanted.value = Sky.entries.filterTo(HashSet()) { it.name in kept.split(',') } }
     }
@@ -457,15 +479,50 @@ object Weather {
     /** Looks [name] up. False if there is no such place, or no internet. */
     suspend fun move(name: String): Boolean {
         val found = ask(Uri.parse("https://geocoding-api.open-meteo.com/v1/search").buildUpon().appendQueryParameter("name", name).appendQueryParameter("count", "1").build())?.optJSONArray("results")?.optJSONObject(0) ?: return false
-        val city = City(found.getString("name"), found.getDouble("latitude"), found.getDouble("longitude"))
-        AppSettings.note(CITY, "${city.name}\n${city.lat}\n${city.lon}")
-        said = null; asked = 0
-        _city.value = city
+        follow(false)
+        settle(City(found.getString("name"), found.getDouble("latitude"), found.getDouble("longitude")))
         return true
     }
 
+    private fun settle(city: City) {
+        AppSettings.note(CITY, "${city.name}\n${city.lat}\n${city.lon}")
+        if (city == _city.value) return
+        said = null; asked = 0
+        _city.value = city
+    }
+
+    private fun follow(on: Boolean) { _here.value = on; AppSettings.note(HERE, if (on) "yes" else null) }
+
+    fun mayLocate(context: Context) = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Takes the city the phone is in, from now on. False if the phone can't say. */
+    suspend fun locate(context: Context): Boolean {
+        val at = whereabouts(context) ?: return false
+        // A tenth of a degree: enough for the weather, and no use for finding anybody.
+        val lat = Math.round(at.latitude * 10) / 10.0; val lon = Math.round(at.longitude * 10) / 10.0
+        val name = withContext(Dispatchers.IO) { runCatching { @Suppress("DEPRECATION") Geocoder(context).getFromLocation(at.latitude, at.longitude, 1)?.firstOrNull()?.let { it.locality ?: it.subAdminArea ?: it.adminArea } }.getOrNull() }
+        settle(City(name ?: _city.value?.takeIf { it.lat == lat && it.lon == lon }?.name ?: context.getString(R.string.sky_your_area), lat, lon))
+        follow(true)
+        return true
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun whereabouts(context: Context): Location? {
+        if (!mayLocate(context)) return null
+        val phone = context.getSystemService<LocationManager>() ?: return null
+        val ways = runCatching { phone.getProviders(true) }.getOrDefault(emptyList())
+        // One it already knows will do: a city doesn't move, and a new fix costs battery.
+        ways.mapNotNull { runCatching { phone.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }?.takeIf { System.currentTimeMillis() - it.time < 6 * 3_600_000L }?.let { return it }
+        val way = ways.firstOrNull { it == "fused" } ?: ways.firstOrNull { it == LocationManager.NETWORK_PROVIDER } ?: return null
+        return withTimeoutOrNull(12_000) { suspendCancellableCoroutine { wait ->
+            val stop = CancellationSignal(); wait.invokeOnCancellation { stop.cancel() }
+            runCatching { LocationManagerCompat.getCurrentLocation(phone, way, stop, context.mainExecutor) { if (wait.isActive) wait.resume(it) } }.onFailure { if (wait.isActive) wait.resume(null) }
+        } }
+    }
+
     /** Has another look at the sky, if it has been a while. */
-    suspend fun look() {
+    suspend fun look(context: Context) {
+        if (_on.value && _here.value && System.currentTimeMillis() - asked > STALE) locate(context)
         val city = _city.value
         if (!_on.value || city == null) { _card.value = null; return }
         if (said == null || System.currentTimeMillis() - asked > STALE) {
@@ -495,7 +552,8 @@ fun SkyWatch() {
     val on by Weather.on.collectAsStateWithLifecycle()
     val city by Weather.city.collectAsStateWithLifecycle()
     val wanted by Weather.wanted.collectAsStateWithLifecycle()
-    LaunchedEffect(on, city, wanted) { do { Weather.look(); delay(10 * 60_000L) } while (on) }
+    val context = LocalContext.current
+    LaunchedEffect(on, city, wanted) { do { Weather.look(context); delay(10 * 60_000L) } while (on) }
 }
 
 @Composable
@@ -509,7 +567,12 @@ internal fun SkyHost(host: OwnHost, contentPadding: PaddingValues) {
     var finding by remember { mutableStateOf(false) }
     val now = card
     val name = now?.let { it.title() }
+    val context = LocalContext.current
+    val here by Weather.here.collectAsStateWithLifecycle()
+    var unknown by remember { mutableStateOf(false) }
+    fun locate() { scope.launch { finding = true; lost = false; unknown = !Weather.locate(context); finding = false } }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given -> if (given) locate() else unknown = true }
     SkyPage(
-        on, Weather::set, city?.name, lost, finding, { typed -> scope.launch { finding = true; lost = !Weather.move(typed); finding = false } }, wanted, Weather::want, card, contentPadding,
+        on, Weather::set, city?.name, lost, finding, here, unknown, { if (Weather.mayLocate(context)) locate() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, { typed -> scope.launch { finding = true; unknown = false; lost = !Weather.move(typed); finding = false } }, wanted, Weather::want, card, contentPadding,
     ) { host.playAll(it.songs, name.orEmpty()) }
 }

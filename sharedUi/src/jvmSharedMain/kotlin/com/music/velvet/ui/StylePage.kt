@@ -1,5 +1,7 @@
 package com.music.velvet.ui
 
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import com.music.bitchord.sharedui.resources.look_print
 import com.music.bitchord.sharedui.resources.look_quiet
@@ -90,6 +92,10 @@ fun StylePage(
             }
         }
 
+        if (Style.look == Look.FILM) SettingBlock(above = 18.dp) {
+            SettingRow(stringResource(Res.string.film_video), Icons.Rounded.Movie, stringResource(Res.string.film_video_detail), checked = Style.filmVideo, onCheck = Style::filmVideo)
+        }
+
         Section(Res.string.style_letters)
         FlowRow(Modifier.padding(horizontal = PAGE_GUTTER), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
             for (letters in Lettering.entries) {
@@ -129,7 +135,7 @@ fun StylePage(
         SettingBlock(above = 28.dp) {
             SettingRow(stringResource(Res.string.dark_title), Icons.Rounded.DarkMode, value = stringResource(Style.shade.label), onClick = onDark)
             SettingRow(stringResource(Res.string.style_moving), Icons.Rounded.Animation, stringResource(Res.string.style_moving_detail), checked = movingCovers, onCheck = onMovingCovers)
-            if (movingCovers) SettingRow(stringResource(Res.string.style_moving_mobile), checked = movingOnMobile, onCheck = onMovingOnMobile)
+            if (movingCovers || (Style.look == Look.FILM && Style.filmVideo)) SettingRow(stringResource(Res.string.style_moving_mobile), checked = movingOnMobile, onCheck = onMovingOnMobile)
         }
 
         if (icons != null) {
@@ -160,6 +166,7 @@ private fun Section(name: StringResource) =
 private fun LookPreview(look: Look, song: Song, art: String?) {
     val tint = LocalTint.current
     if (look.clean) return CleanPreview(look, art)
+    if (look == Look.FILM) return FilmPreview(art)
     Box(Modifier.fillMaxWidth().height(if (look == Look.LYRICS) 162.dp else 132.dp), Alignment.Center) {
         when (look) {
             Look.VELVET -> Cover(art, 400, Modifier.fillMaxSize().melt(.5f), RoundedCornerShape(0.dp))
@@ -221,6 +228,24 @@ private fun CleanPreview(look: Look, art: String?) {
     }
 }
 
+/** The cover to every edge, and all there is to press on top of it. */
+@Composable
+private fun FilmPreview(art: String?) = Box(Modifier.fillMaxSize()) {
+    Cover(art, 400, Modifier.fillMaxSize(), RectangleShape)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(.35f to Color.Transparent, 1f to Color.Black.copy(alpha = .85f))).padding(14.dp), Arrangement.Bottom) {
+        Bar(.62f, 9, Color.White)
+        Spacer(Modifier.height(6.dp))
+        Bar(.4f, 6, LocalTint.current.accent)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(6.dp)) {
+            val glass = Color.White.copy(alpha = .22f)
+            Box(Modifier.size(22.dp, 26.dp).clip(RoundedCornerShape(8.dp)).background(glass))
+            Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(9.dp)).background(LocalTint.current.accent))
+            Box(Modifier.size(22.dp, 26.dp).clip(RoundedCornerShape(8.dp)).background(glass))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(5.dp)) { repeat(4) { Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = .16f))) } }
+    }
+}
+
 @Composable
 private fun Dot(size: Int, colour: Color) = Box(Modifier.size(size.dp).clip(CircleShape).background(colour))
 
@@ -241,6 +266,7 @@ private val Look.label get() = when (this) {
     Look.CLASSIC -> Res.string.look_classic
     Look.QUIET -> Res.string.look_quiet
     Look.PRINT -> Res.string.look_print
+    Look.FILM -> Res.string.look_film
 }
 
 private val Lettering.label get() = when (this) {

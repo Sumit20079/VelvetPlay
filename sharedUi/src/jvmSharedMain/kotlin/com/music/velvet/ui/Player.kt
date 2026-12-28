@@ -197,6 +197,8 @@ internal fun Player(
     look: Look = Style.look,
     /** The music video, where the song is one: it stands in the cover's place. */
     video: (@Composable (Modifier) -> Unit)? = null,
+    /** What stands in the top corner over a video that fills the phone. */
+    corner: (@Composable (Modifier) -> Unit)? = null,
     /** A cover that moves, laid over the still one. */
     moving: (@Composable (Modifier) -> Unit)? = null,
     start: Pane? = null,
@@ -226,6 +228,8 @@ internal fun Player(
     val bleeds = !sideways && video == null && (look == Look.VELVET || look == Look.LYRICS)
     // The two bare looks are laid out by themselves; on its side the phone has only the one player.
     val clean = look.clean && !sideways
+    // The one whose picture is behind everything. The stage in front of it only takes the swipes and taps.
+    val film = look == Look.FILM && !sideways && video == null
     val taps = remember { Taps() }
     val like = { if (canLike && likeStatus != LikeStatus.LIKE) onToggleLike() }
     val progress = { if (durationMs > 0) position.positionMs / durationMs.toFloat() else 0f }
@@ -249,7 +253,7 @@ internal fun Player(
                         Printed(art, isPlaying, side)
                         Seek(song, position, durationMs, isLoading, locked, onSeekFraction, onOutput, thickness = 5.dp, plainTimes = true)
                     }
-                } else Stage(look, song, art, isPlaying, progress, Modifier.fillMaxSize())
+                } else if (!film) Stage(look, song, art, isPlaying, progress, Modifier.fillMaxSize())
                 Heart(taps)
             }
         }
@@ -338,6 +342,8 @@ internal fun Player(
                     var controlsHeight by remember { mutableIntStateOf(with(density) { 408.dp.roundToPx() }) }
                     var foldedHeight by remember { mutableIntStateOf(with(density) { 250.dp.roundToPx() }) }
 
+                    if (film) FilmPicture(song, art, moving, pane == Pane.COVER, Modifier.fillMaxSize())
+
                     // Under the cover, so it opens out from behind it.
                     AnimatedContent(
                         pane,
@@ -393,6 +399,7 @@ internal fun Player(
                     AnimatedVisibility(clean && pane == Pane.COVER, enter = fadeIn(tween(260, 90)), exit = fadeOut(tween(120))) {
                         CleanTop(look, song, onClose, onSource, onOpenMenu, Modifier.padding(top = top + 6.dp))
                     }
+                    if (corner != null && pane == Pane.COVER) corner(Modifier.align(Alignment.TopEnd).padding(top = top + 22.dp, end = 18.dp))
                     if (!clean || pane != Pane.COVER) Box(
                         Modifier.align(Alignment.TopCenter).padding(top = top + 6.dp).size(46.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .55f)),
                     )

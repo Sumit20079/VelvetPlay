@@ -1,5 +1,6 @@
 package com.music.velvet.ui
 
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,8 @@ fun WakePage(
     silent: Boolean,
     /** The phone won't let it come up over the lock screen. */
     hidden: Boolean,
+    /** The phone may close the app overnight. */
+    drowsy: Boolean,
     contentPadding: PaddingValues,
     onOn: (Boolean) -> Unit,
     onTime: () -> Unit,
@@ -88,6 +91,8 @@ fun WakePage(
     onQuiet: (Boolean) -> Unit,
     onSnooze: () -> Unit,
     onAllow: () -> Unit,
+    onAwake: () -> Unit,
+    onNotAwake: () -> Unit,
 ) {
     val tint = LocalTint.current
     val haptics = rememberHaptics()
@@ -125,6 +130,7 @@ fun WakePage(
         if (wake.days.isEmpty()) Text(stringResource(Res.string.wake_once), color = soft, style = MaterialTheme.typography.bodyMedium)
         if (silent) Notice(stringResource(Res.string.wake_silent), null, null)
         if (hidden) Notice(stringResource(Res.string.wake_hidden), stringResource(Res.string.wake_allow), onAllow)
+        if (drowsy) KeepAwake(stringResource(Res.string.awake_alarm), onAwake, onNotAwake)
         val song = wake.song
         Column(Modifier.fillMaxWidth().raised(RoundedCornerShape(32.dp), tint.lift.copy(alpha = .62f)).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,6 +153,22 @@ fun WakePage(
             Choice(stringResource(Res.string.wake_snooze), stringResource(Res.string.wake_snooze_detail)) { Pill(stringResource(Res.string.wake_minutes, wake.snooze), onClick = onSnooze) }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Asks for the phone to let the app be, saying first what for. */
+@Composable
+fun KeepAwake(why: String, onAllow: () -> Unit, onNo: () -> Unit, modifier: Modifier = Modifier) {
+    val tint = LocalTint.current
+    Column(modifier.fillMaxWidth().raised(RoundedCornerShape(30.dp), tint.lift.copy(alpha = .62f)).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.BatterySaver, null, Modifier.size(28.dp), tint.accent)
+            Text(why, Modifier.weight(1f), Color.White, style = MaterialTheme.typography.titleSmall)
+        }
+        Row(Modifier.align(Alignment.End), Arrangement.spacedBy(8.dp)) {
+            Pill(stringResource(Res.string.awake_no), onClick = onNo)
+            Pill(stringResource(Res.string.wake_allow), true, onClick = onAllow)
+        }
     }
 }
 

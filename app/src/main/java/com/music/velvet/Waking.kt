@@ -442,8 +442,9 @@ internal fun WakeHost(host: OwnHost, contentPadding: PaddingValues) {
         Waking.change(context) { it.copy(on = on) }
         if (on && Build.VERSION.SDK_INT >= 33 && !Waking.canTell(context)) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
+    val awake = rememberAwakeAsk("alarm")
     WakePage(
-        wake, now, DateFormat.is24HourFormat(context), wake.song?.id == saved && saved != null, silent, wake.on && !shows, contentPadding,
+        wake, now, DateFormat.is24HourFormat(context), wake.song?.id == saved && saved != null, silent, wake.on && !shows, wake.on && awake != null, contentPadding,
         onOn = ::on,
         onTime = {
             TimePickerDialog(context, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, hour, minute -> Waking.change(context) { it.copy(hour = hour, minute = minute) }; if (!wake.on) on(true) }, wake.hour, wake.minute, DateFormat.is24HourFormat(context)).show()
@@ -454,6 +455,8 @@ internal fun WakeHost(host: OwnHost, contentPadding: PaddingValues) {
         onQuiet = { quiet -> Waking.change(context) { it.copy(quiet = quiet) } },
         onSnooze = { Waking.change(context) { it.copy(snooze = Wake.SNOOZES[(Wake.SNOOZES.indexOf(it.snooze) + 1) % Wake.SNOOZES.size]) } },
         onAllow = { Waking.askToShow(context) },
+        onAwake = { awake?.allow?.invoke() },
+        onNotAwake = { awake?.refuse?.invoke() },
     )
 }
 
