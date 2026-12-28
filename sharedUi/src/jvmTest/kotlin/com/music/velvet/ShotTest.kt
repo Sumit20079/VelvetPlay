@@ -1,5 +1,6 @@
 package com.music.velvet
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.FlowRow
 import com.music.bitchord.data.model.TopPickMood
 import com.music.velvet.ui.Scene
@@ -178,6 +179,8 @@ class ShotTest {
     @Test fun playerCover() = shot("player") { PlayerShot(Pane.COVER) }
     /** A phone as narrow as many are, in the widest letters. */
     @Test fun playerNarrow() = shot("player-narrow", w = 360, h = 800, frames = 60) { PlayerShot(Pane.COVER, 3) }
+    /** Still loading: the play button says so, and nothing speaks of upgrading. */
+    @Test fun playerLoading() = shot("player-loading", w = 360, h = 800, frames = 60) { PlayerShot(Pane.COVER, 3, loading = true) }
     @Test fun playerBengali() = shot("player-bn", frames = 30) { PlayerShot(Pane.COVER, 1) }
     @Test fun playerMono() = shot("player-mono", frames = 30) { PlayerShot(Pane.COVER, 6) }
     @Test fun playerLyrics() = shot("player-lyrics") { PlayerShot(Pane.LYRICS) }
@@ -274,7 +277,7 @@ class ShotTest {
         page("clean", 6) { CleanPage(stale, setOf("0", "1", "2", "3"), {}, it) {} }
         page("clean-none", 6) { CleanPage(emptyList(), emptySet(), {}, it) {} }
         val shot = org.jetbrains.skia.Image.makeFromEncoded(File("/tmp/covers/neon.png").readBytes()).toComposeImageBitmap()
-        page("report", 3, 1000) { ReportPage("My Replay says 1 hours of music, but I listened for 114 minutes.", {}, shot, {}, {}, "Velvet Play 2.2", "OnePlus CPH2613", "15", it, {}, {}) }
+        page("report", 3, 1000) { ReportPage("My Replay says 1 hours of music, but I listened for 114 minutes.", {}, shot, {}, {}, "Velvet Play 2.2", "OnePlus CPH2613", "15", "0.6 s WEB_REMIX\n1.1 s VISIONOS", it, {}, {}) }
         shot("share") { PlayerShot(Pane.COVER, 1); Themed(SONGS[1]) { ShareDrawer(SONGS[1], 92_000, {}, { _, _ -> }, { _, _ -> }) } }
         shot("paste") { HomeShot(); Themed(SONGS[2]) { Box(Modifier.fillMaxSize().padding(bottom = 150.dp), Alignment.BottomCenter) { PasteCard(true, {}, {}, {}) } } }
     }
@@ -363,6 +366,12 @@ class ShotTest {
     }
 
     @Test fun library() = shot("library") { LibraryShot() }
+    /** His phone's width, where "Downloads" once came apart, and the same with the phone's letters set large. */
+    @Test fun libraryNarrow() = shot("library-narrow", w = 360, h = 800) { LibraryShot() }
+    @Test fun libraryLargeLetters() = shot("library-large", w = 360, h = 800) {
+        val at = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(at.density, 1.3f)) { LibraryShot() }
+    }
     @Test fun notes() {
         val now = 1_773_510_600_000L
         com.music.velvet.Moments.open(null) {}
@@ -440,10 +449,10 @@ internal fun Themed(song: Song?, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PlayerShot(pane: Pane?, at: Int = 0, look: Look = Look.VELVET, wide: Boolean = false) = Themed(SONGS[at]) {
+private fun PlayerShot(pane: Pane?, at: Int = 0, look: Look = Look.VELVET, wide: Boolean = false, loading: Boolean = false) = Themed(SONGS[at]) {
     val position = PlaybackPosition().also { it.report(71_000, isPlaying = false) }
     Player(
-        song = SONGS[at], queue = SONGS, queueIndex = at, isPlaying = true, isLoading = false,
+        song = SONGS[at], queue = SONGS, queueIndex = at, isPlaying = true, isLoading = loading,
         position = position, durationMs = 222_000, hasPrevious = true, hasNext = true, canLike = true,
         likeStatus = LikeStatus.LIKE,
         lyrics = listOf("Packed the car before the sun", "Left the radio on low", "Every town was someone's home", "And I just let them go", "It's a long way south from here", "But the wind is on our side")
@@ -560,7 +569,7 @@ private fun LibraryShot() = Themed(SONGS[0]) {
             listState = rememberLazyListState(), onItemClick = {}, onItemLongPress = {}, onNewPlaylist = {}, onImportPlaylist = {}, onSignIn = {},
             onRetry = {}, refreshing = false, onRefresh = {}, pullState = rememberPullToRefreshState(),
             contentPadding = PaddingValues(top = 110.dp, bottom = 170.dp),
-            links = listOf(link("Downloads", Icons.Rounded.Download), link("On this phone", Icons.Rounded.PhoneAndroid), link("Replay", Icons.Rounded.Leaderboard), link("History", Icons.Rounded.History)),
+            links = listOf(link("Downloads", Icons.Rounded.Download), link("Local music", Icons.Rounded.PhoneAndroid), link("Replay", Icons.Rounded.Leaderboard), link("History", Icons.Rounded.History), link("Moments", Icons.Rounded.History)),
             onLinkClick = {}, deviceItems = emptyList(), ownItems = Smart.entries.map { ShelfItem(it.label, it.detail, null, null, it.id) },
         )
         ShotDock(3)

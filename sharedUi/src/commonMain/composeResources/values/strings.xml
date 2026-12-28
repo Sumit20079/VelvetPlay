@@ -635,6 +635,7 @@
     <string name="report_app">App</string>
     <string name="report_phone">Phone</string>
     <string name="report_android">Android</string>
+    <string name="report_waits">Songs found in</string>
     <string name="report_never">Never your songs, account or name.</string>
     <string name="report_public">Reports are public, so anyone can read them.</string>
     <string name="report_post">Post it on GitHub</string>

@@ -171,6 +171,32 @@ object TrackMatcher {
     }
 
     /**
+     * The music video of [target] among [candidates], which are in YouTube's own order.
+     *
+     * [best] will not do here. It takes a stranger's upload whose title and
+     * runtime agree, which is right for a stream nobody looks at: same length,
+     * same master. Asked for a *video* that is exactly the wrong one: a still
+     * picture over the song, put up by a fan, while the real video runs longer
+     * or shorter. So an upload has to say whose it is: credited to one of the
+     * artists, or, as a label's own channel does, naming one in its title.
+     */
+    fun bestVideo(candidates: List<Song>, target: Target): Song? {
+        val wanted = parseTitle(target.title, target.artist)
+        if (wanted.core.isEmpty()) return null
+        val names = artistNames(target.artist)
+        val same = candidates.filter { candidate ->
+            val got = parseTitle(candidate.title, candidate.artist)
+            val apart = secondsOf(candidate.durationText)?.let { len -> target.durationSec?.let { abs(it - len) } } ?: 0
+            wanted.core == got.core && wanted.versions == got.versions && apart <= MUSIC_VIDEO_DRIFT_SEC
+        }
+        return same.firstOrNull { sharesArtist(target.artist, it.artist) }
+            ?: same.firstOrNull { candidate ->
+                val words = foldLatin(normalize(candidate.title)).split(WORD_SPLIT).map { it.replace(NON_ALNUM, "") }.filter { it.isNotEmpty() }
+                names.any { runOf(words, it) }
+            }
+    }
+
+    /**
      * Every candidate that really is [target], most confident first.
      *
      * The whole list rather than the winner, because identity is not the only
@@ -869,6 +895,9 @@ object TrackMatcher {
 
     /** Visual intros/outros can make the video substantially longer than its audio master. */
     private const val VIDEO_DURATION_LIMIT_SEC = 90
+
+    /** A film song's video is often cut well short of its record; past this it is a teaser or a mix. */
+    private const val MUSIC_VIDEO_DRIFT_SEC = 150
 
     private const val BRACKET_PASSES = 3
     private const val DASH_PASSES = 3

@@ -1508,6 +1508,7 @@ private fun BitChordApp(
             convertedAudioId = audio.videoId
             TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
             val target = audio.copy(
+                thumbnailUrl = audio.thumbnailUrl ?: song.thumbnailUrl,
                 isVideoOrigin = true,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
@@ -1579,6 +1580,7 @@ private fun BitChordApp(
             convertedVideoId = video.videoId
             TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
             val target = video.copy(
+                thumbnailUrl = video.thumbnailUrl ?: song.thumbnailUrl,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
                 radioName = song.radioName,

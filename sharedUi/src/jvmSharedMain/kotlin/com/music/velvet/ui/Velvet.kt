@@ -35,6 +35,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import com.music.bitchord.data.model.Song
 import coil3.compose.LocalPlatformContext
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.Res
@@ -159,13 +163,18 @@ private fun Color.hueSaturation(): Pair<Float, Float> {
 
 /** The tint of the cover at [url]. Holds the last one until the next is read, so a skip never flashes. */
 @Composable
-fun rememberTint(url: String?): Tint {
+fun rememberTint(url: String?, spare: String? = null): Tint {
     // One colour chosen for everything: no cover is read at all.
     Style.hue?.let { hue -> return remember(hue, Style.worn, Style.coverAccent) { tintOf(listOf(Color.hsl(hue.toFloat(), .62f, .5f))).under(Style.worn, Style.coverAccent) } }
     val context = LocalPlatformContext.current
     var own by remember { mutableStateOf(cachedArtworkPalette(url)?.let { tintOf(it.colors) }) }
-    LaunchedEffect(url) {
-        own = url?.let { artworkPalette(context, it) }?.let { tintOf(it.colors) }
+    LaunchedEffect(url, spare) {
+        own = url?.let { cachedArtworkPalette(it) }?.let { tintOf(it.colors) }
+        for (turn in 0..COVER_TURNS) {
+            if (own != null) break
+            if (turn > 0) delay(coverWait(turn))
+            own = coverAt(url, spare, turn)?.let { artworkPalette(context, it) }?.let { tintOf(it.colors) }
+        }
     }
     // What is worn around this, until its own is read: the house colours at the top of the app.
     val tint = own ?: LocalTint.current
@@ -292,16 +301,39 @@ fun Modifier.melt(from: Float = .45f): Modifier = graphicsLayer { compositingStr
 /** Covers turned down for a dark room. */
 private val DUSK = ColorFilter.tint(Color(0xFF9A9A9A), BlendMode.Modulate)
 
+/** How often a cover that would not load is asked for again. One lost on a bad connection used to stay lost. */
+internal const val COVER_TURNS = 6
+
+/** Longer each time: 1, 2, 4, 8, 16, 32 seconds. */
+internal fun coverWait(turn: Int): Long = 1_000L shl (turn - 1).coerceIn(0, 5)
+
+/** What to ask for on a given turn: the cover in the size wanted, then as it came, then the [spare], and round again. */
+internal fun coverAt(url: String?, spare: String?, turn: Int, px: Int? = null): String? {
+    val ways = listOfNotNull(if (px != null) url.artworkAt(px) else url, url, spare).distinct()
+    return if (ways.isEmpty()) null else ways[turn % ways.size]
+}
+
+/** The picture YouTube has for anything on it, for a song that came without a cover or whose cover won't load. */
+internal fun Song.still(): String? = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg".takeIf { YOUTUBE_ID.matches(videoId) }
+private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
+
 /** A cover, with the app's own soft corners. */
 @Composable
-fun Cover(url: String?, px: Int, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(20.dp)) {
-    AsyncImage(
-        model = url.artworkAt(px),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        colorFilter = if (Style.dimCovers) DUSK else null,
-        modifier = modifier.clip(shape).background(LocalTint.current.lift.copy(alpha = .55f)),
-    )
+fun Cover(url: String?, px: Int, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(20.dp), spare: String? = null) {
+    var turn by remember(url, spare) { mutableIntStateOf(0) }
+    var failed by remember(url, spare) { mutableIntStateOf(-1) }
+    if (failed == turn && turn < COVER_TURNS) LaunchedEffect(url, spare, turn) { delay(coverWait(turn + 1)); turn++ }
+    // Keyed by the turn, so that asking for the same address again is a new request.
+    key(turn) {
+        AsyncImage(
+            model = coverAt(url, spare, turn, px),
+            onError = { failed = turn },
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            colorFilter = if (Style.dimCovers) DUSK else null,
+            modifier = modifier.clip(shape).background(LocalTint.current.lift.copy(alpha = .55f)),
+        )
+    }
 }
 
 /** Gives under the finger. Everything pressable here does. */

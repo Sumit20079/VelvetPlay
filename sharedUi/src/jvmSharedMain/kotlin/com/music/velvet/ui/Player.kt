@@ -143,8 +143,8 @@ internal enum class Pane { COVER, LYRICS, QUEUE }
 
 /** Everything inside wears the cover at [url]. */
 @Composable
-fun Dressed(url: String?, content: @Composable () -> Unit) {
-    val tint = rememberTint(url)
+fun Dressed(url: String?, spare: String? = null, content: @Composable () -> Unit) {
+    val tint = rememberTint(url, spare)
     CompositionLocalProvider(LocalTint provides tint) { MaterialTheme(tint.colorScheme(), typography = MaterialTheme.typography, content = content) }
 }
 
@@ -312,7 +312,7 @@ internal fun Player(
         }
     }
 
-    Dressed(art) {
+    Dressed(art, song.still()) {
         val tint = LocalTint.current
         Box(Modifier.fillMaxSize()) {
             if (sideways) {
@@ -525,6 +525,7 @@ private fun Sleeve(
                         .offset { IntOffset(((slide.at + step) * slide.width).toInt(), 0) }
                         .graphicsLayer { alpha = light },
                     RectangleShape,
+                    shown.still(),
                 )
             }
         }
@@ -642,7 +643,7 @@ internal fun Seek(
         else if (!bare) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Lets the label between them sit in the true middle whatever the times are.
             Text(formatTime((shown * durationMs).toLong()), Modifier.width(54.dp), Color.White.copy(alpha = .8f), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Box(Modifier.weight(1f).padding(horizontal = 4.dp), Alignment.Center) { OutputPill(song, isLoading, onOutput) }
+            Box(Modifier.weight(1f).padding(horizontal = 4.dp), Alignment.Center) { OutputPill(song, onOutput) }
             Text(
                 left, Modifier.width(54.dp), Color.White.copy(alpha = .8f),
                 style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = TextAlign.End,
@@ -653,7 +654,7 @@ internal fun Seek(
 
 /** What the music comes out of, by its name, and the way to change it. */
 @Composable
-private fun OutputPill(song: Song, isLoading: Boolean, onClick: () -> Unit) {
+private fun OutputPill(song: Song, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val device = PlayerPlatform.host.rememberAudioOutputs().firstOrNull { it.isActive }
     val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
@@ -665,7 +666,7 @@ private fun OutputPill(song: Song, isLoading: Boolean, onClick: () -> Unit) {
         Icon(if (cast.connectedName != null) Icons.Rounded.Cast else device?.let(::iconFor) ?: Icons.Rounded.Headphones, stringResource(Res.string.audio_output), Modifier.size(20.dp), LocalTint.current.accent)
         // A maker's name in front of a long one says nothing the rest doesn't.
         Text(if (name.length > 18 && ' ' in name) name.substringAfter(' ') else name, Modifier.padding(start = 7.dp).weight(1f, false), Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        PlaybackQualityLabel(song, isLoading, Modifier.padding(start = 6.dp))
+        PlaybackQualityLabel(song, Modifier.padding(start = 6.dp))
     }
 }
 
@@ -730,9 +731,6 @@ private fun PanePill(icon: ImageVector, label: String, on: Boolean, still: Color
         Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(22.dp), ink)
-        // A narrow phone or a wide letter: smaller, and only then cut short.
-        val size = MaterialTheme.typography.titleSmall.fontSize
-        var scale by remember(label, size) { mutableStateOf(1f) }
-        Text(label, Modifier.padding(start = 5.dp), ink, size * scale, style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow && scale > .75f) scale -= .07f })
+        FitText(label, Modifier.padding(start = 5.dp), ink, MaterialTheme.typography.titleSmall)
     }
 }

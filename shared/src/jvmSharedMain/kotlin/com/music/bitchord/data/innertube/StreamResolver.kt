@@ -503,7 +503,9 @@ object StreamResolver {
             }
             throw e
         }
-        TrackLog.d(TAG, "TIMING $videoId total resolve: ${MonotonicClock.nowMs() - resolveStart}ms")
+        val ms = MonotonicClock.nowMs() - resolveStart
+        TrackLog.d(TAG, "TIMING $videoId total resolve: ${ms}ms")
+        noteTook(ms, stream.url)
         return stream
     }
 
@@ -647,7 +649,7 @@ object StreamResolver {
 
     /**
      * The first ask for [videoId], hedged: when it has no playable link after
-     * [HEDGE_DELAY_MS], a second ask starts beside it, and whichever link
+     * [patienceMs], a second ask starts beside it, and whichever link
      * passes its probe first is the one played.
      *
      * Not a race of every client from the start. That would ask YouTube for
@@ -676,7 +678,8 @@ object StreamResolver {
         }
         var hedge: Deferred<Probed?>? = null
         try {
-            if (withTimeoutOrNull(HEDGE_DELAY_MS) { primary.join() } != null) return primary.await()
+            val patience = patienceMs(InnerTubeXResolver.asksAccountFirst(skip))
+            if (withTimeoutOrNull(patience) { primary.join() } != null) return primary.await()
             // visionOS by name: anonymous, past InnerTubeX's rules for which
             // tracks it may serve. Once its link has been refused for this
             // track, InnerTubeX's anonymous clients instead.
@@ -684,7 +687,7 @@ object StreamResolver {
             if (visionOs) named += VISIONOS
             TrackLog.d(
                 TAG,
-                "$videoId: nothing playable after ${HEDGE_DELAY_MS}ms; asking " +
+                "$videoId: nothing playable after ${patience}ms; asking " +
                     (if (visionOs) "visionOS" else "the anonymous clients") + " alongside",
             )
             hedge = resolverScope.async(TrackLog.about(videoId)) {
@@ -780,6 +783,25 @@ object StreamResolver {
      * something, a slow client or a slow connection.
      */
     private const val HEDGE_DELAY_MS = 1_500L
+
+    /**
+     * The same, when the first ask goes through the listener's account. That
+     * road needs a proof token and a solved cipher the anonymous one does not,
+     * and both roads end at the same Opus, so the short one is not kept waiting.
+     */
+    private const val ACCOUNT_HEDGE_DELAY_MS = 350L
+
+    internal fun patienceMs(accountFirst: Boolean): Long = if (accountFirst) ACCOUNT_HEDGE_DELAY_MS else HEDGE_DELAY_MS
+
+    /** How long the last few songs took to be found, newest first, and by which of YouTube's clients. No song is named. */
+    val lately: List<String> get() = synchronized(took) { took.toList() }
+    private val took = ArrayDeque<String>()
+
+    private fun noteTook(ms: Long, url: String) = synchronized(took) {
+        val client = url.toHttpUrlOrNull()?.queryParameter("c") ?: "?"
+        took.addFirst("${ms / 1000}.${ms % 1000 / 100} s $client")
+        while (took.size > 5) took.removeLast()
+    }
 
     /** Logs how long [block] took, whatever it returns — a timing probe, not a control flow change. */
     private suspend inline fun <T> timed(label: String, block: suspend () -> T): T {

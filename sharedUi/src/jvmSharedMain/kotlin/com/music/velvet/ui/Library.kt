@@ -195,17 +195,14 @@ private class Hung(val item: ShelfItem, val round: Boolean, val pinned: Boolean)
 private fun Place(link: LibraryLink, modifier: Modifier, onClick: () -> Unit) {
     val tint = LocalTint.current
     Row(
-        modifier.tap(onClick = onClick).raised(RoundedCornerShape(26.dp), if (Style.worn == Shade.BLACK) Color.Transparent else tint.lift.copy(alpha = .6f)).height(74.dp).padding(horizontal = 12.dp),
+        modifier.tap(onClick = onClick).raised(RoundedCornerShape(26.dp), if (Style.worn == Shade.BLACK) Color.Transparent else tint.lift.copy(alpha = .6f)).height(74.dp).padding(start = 11.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = .12f)), Alignment.Center) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .12f)), Alignment.Center) {
             val logo = link.logo
-            if (logo != null) Icon(painterResource(logo), null, Modifier.size(25.dp), tint.accent) else Icon(link.icon, null, Modifier.size(26.dp), tint.accent)
+            if (logo != null) Icon(painterResource(logo), null, Modifier.size(23.dp), tint.accent) else Icon(link.icon, null, Modifier.size(24.dp), tint.accent)
         }
-        Text(
-            link.item.title, Modifier.padding(start = 11.dp), Color.White,
-            style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+        FitText(link.item.title, Modifier.padding(start = 9.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2)
     }
 }
 
@@ -217,7 +214,7 @@ private fun Make(icon: ImageVector, label: String, modifier: Modifier, onClick: 
         Arrangement.Center, Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(22.dp), tint.accent)
-        Text(label, Modifier.padding(start = 7.dp), Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(label, Modifier.padding(start = 7.dp), style = MaterialTheme.typography.titleSmall)
     }
 }
 

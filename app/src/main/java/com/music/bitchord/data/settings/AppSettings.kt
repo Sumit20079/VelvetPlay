@@ -126,7 +126,7 @@ enum class DownloadQuality(
     val keepsLossless: Boolean,
 ) {
     STANDARD(128, "Standard", "~128 kbps Opus · fits more on the device", "~4 MB", false),
-    HIGH(Int.MAX_VALUE, "High", "Best audio on offer; source quality first", "~8 MB", false),
+    HIGH(Int.MAX_VALUE, "High", "The best there is on YouTube", "~8 MB", false),
     LOSSLESS(
         Int.MAX_VALUE,
         "Lossless",
@@ -213,11 +213,11 @@ object AppSettings {
     /**
      * Quality ceilings, one per kind of connection — the point of the split is
      * that Wi-Fi can stay on Lossless while mobile data is capped. Both
-     * default to Lossless; the mobile plan is the user's to budget, not ours
-     * to assume.
+     * default to the best YouTube has; the mobile plan is the user's to budget,
+     * not ours to assume.
      */
-    val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
-    val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
+    val audioQualityWifi = MutableStateFlow(AudioQuality.MEDIUM)
+    val audioQualityCellular = MutableStateFlow(AudioQuality.MEDIUM)
 
     /**
      * The app-wide proxy. Host and port are ordinary preferences; the password
@@ -261,7 +261,7 @@ object AppSettings {
      * path already did on an uncapped connection, and [migrateDownloadQuality]
      * keeps it that way for the people it didn't.
      */
-    val downloadQuality = MutableStateFlow(DownloadQuality.LOSSLESS)
+    val downloadQuality = MutableStateFlow(DownloadQuality.HIGH)
 
     /**
      * Refuse to start a download while the connection charges for data.
@@ -1486,8 +1486,9 @@ object AppSettings {
     }
 
     private fun readQuality(key: String): AudioQuality {
-        val stored = prefs.getString(key, null) ?: return AudioQuality.LOSSLESS
-        return runCatching { AudioQuality.valueOf(stored) }.getOrDefault(AudioQuality.LOSSLESS)
+        // Every rung above this one is for sources Velvet Play does not have.
+        val stored = prefs.getString(key, null) ?: return AudioQuality.MEDIUM
+        return runCatching { AudioQuality.valueOf(stored) }.getOrDefault(AudioQuality.MEDIUM).coerceAtMost(AudioQuality.MEDIUM)
     }
 
     /**
@@ -1510,12 +1511,12 @@ object AppSettings {
         // Was derived from the old `losslessAudio` switch, which defaulted to
         // on; LOSSLESS is what that produced for all but the few installs that
         // had turned it off, and is the default a fresh install gets anyway.
-        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.LOSSLESS.name).apply()
+        prefs.edit().putString(KEY_QUALITY_DOWNLOAD, DownloadQuality.HIGH.name).apply()
     }
 
     private fun readDownloadQuality(): DownloadQuality {
-        val stored = prefs.getString(KEY_QUALITY_DOWNLOAD, null) ?: return DownloadQuality.LOSSLESS
-        return runCatching { DownloadQuality.valueOf(stored) }.getOrDefault(DownloadQuality.LOSSLESS)
+        val stored = prefs.getString(KEY_QUALITY_DOWNLOAD, null) ?: return DownloadQuality.HIGH
+        return runCatching { DownloadQuality.valueOf(stored) }.getOrDefault(DownloadQuality.HIGH).coerceAtMost(DownloadQuality.HIGH)
     }
 
     /**

@@ -171,7 +171,7 @@ fun WordBlock(
         Arrangement.Center, Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, Modifier.padding(end = 7.dp).size(27.dp), ink)
-        Text(label, color = ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(label, color = ink, style = MaterialTheme.typography.titleMedium)
     }
 }
 

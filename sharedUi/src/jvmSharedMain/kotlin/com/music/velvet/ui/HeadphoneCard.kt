@@ -160,7 +160,7 @@ private fun NoiseBlock(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     val ink by animateColorAsState(if (on) tint.deep else Color.White, label = "ink")
     Column(modifier.tap(onClick = { haptics.play(Haptic.Select); onClick() }).graphicsLayer { alpha = breath() }.clip(RoundedCornerShape(22.dp)).background(fill).height(82.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Icon(icon, null, Modifier.size(25.dp), ink)
-        Text(label, color = ink, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, minLines = 1, overflow = TextOverflow.Ellipsis)
+        FitText(label, color = ink, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = TextAlign.Center)
     }
 }
 

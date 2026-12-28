@@ -1951,8 +1951,8 @@ internal fun Context.countOfMonths(months: Int): String = if (months == 0) {
 private fun AudioQuality.localizedLabel(): String = stringResource(
     when (this) {
         AudioQuality.LOW -> R.string.low
-        AudioQuality.MEDIUM -> R.string.medium
-        AudioQuality.HIGH -> R.string.high
+        // The best there is on YouTube, so it is not called the middle of anything.
+        AudioQuality.MEDIUM, AudioQuality.HIGH -> R.string.high
         AudioQuality.LOSSLESS -> R.string.lossless
     },
 )
@@ -2661,7 +2661,7 @@ fun SettingsChoicePage(
                 val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
                 ChoiceGroup(
                     // Best first — the option most people want shouldn't be last.
-                    options = AudioQuality.entries.reversed(),
+                    options = listOf(AudioQuality.MEDIUM, AudioQuality.LOW),
                     selected = if (wifi) wifiQuality else cellularQuality,
                     label = { it.localizedLabel() },
                     detail = { stringResource(R.string.quality_hourly, it.detail, it.hourly) },
@@ -2684,7 +2684,7 @@ fun SettingsChoicePage(
             SettingsChoiceKind.DOWNLOAD_QUALITY -> {
                 val selected by AppSettings.downloadQuality.collectAsStateWithLifecycle()
                 ChoiceGroup(
-                    options = DownloadQuality.entries.reversed(),
+                    options = listOf(DownloadQuality.HIGH, DownloadQuality.STANDARD),
                     selected = selected,
                     label = { it.localizedLabel() },
                     detail = { stringResource(R.string.quality_per_track, it.detail, it.perTrack) },

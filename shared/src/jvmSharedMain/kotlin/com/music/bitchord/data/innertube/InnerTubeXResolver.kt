@@ -360,6 +360,9 @@ object InnerTubeXResolver {
             excludedClients.none(::isSignedInClient) &&
             MonotonicClock.nowMs() >= signedInPausedUntil
 
+    /** Whether the next ordinary song is asked for through the account, for whoever decides how long to wait on that. */
+    internal fun asksAccountFirst(skipClients: Set<String>): Boolean = signedInFirst(premiumOpus = false, uploaded = false, skipClients)
+
     private fun isSignedInClient(profileId: String): Boolean =
         profileId == SIGNED_IN_CLIENT || profileId.startsWith("${SIGNED_IN_CLIENT}__")
 

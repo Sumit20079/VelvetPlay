@@ -331,6 +331,8 @@ fun ReportPage(
     app: String,
     phone: String,
     android: String,
+    /** How long the last few songs took to be found; empty before the first. */
+    waits: String,
     contentPadding: PaddingValues,
     onPost: () -> Unit,
     onCopy: () -> Unit,
@@ -360,9 +362,9 @@ fun ReportPage(
         }
         Column(Modifier.fillMaxWidth().raised(RoundedCornerShape(30.dp), if (Style.worn == Shade.BLACK) Color.Transparent else tint.mid.copy(alpha = .7f)).padding(20.dp), Arrangement.spacedBy(9.dp)) {
             Text(stringResource(Res.string.report_sent), color = Color.White, style = MaterialTheme.typography.titleMedium)
-            for ((what, value) in listOf(Res.string.report_app to app, Res.string.report_phone to phone, Res.string.report_android to android)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+            for ((what, value) in listOf(Res.string.report_app to app, Res.string.report_phone to phone, Res.string.report_android to android, Res.string.report_waits to waits)) if (value.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(what), color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.bodyLarge)
-                Text(value, Modifier.weight(1f), Color.White, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, Modifier.weight(1f), Color.White, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End, maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
             Text(stringResource(Res.string.report_never), color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.bodyMedium)
         }

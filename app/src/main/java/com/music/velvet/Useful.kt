@@ -47,6 +47,7 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.download.DownloadTarget
@@ -305,10 +306,11 @@ internal fun ReportHost(contentPadding: PaddingValues) {
     val app = "Velvet Play ${BuildConfig.VERSION_NAME}"
     val maker = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
     val phone = if (Build.MODEL.startsWith(maker, true)) Build.MODEL else "$maker ${Build.MODEL}"
-    val whole = "${text.trim()}\n\n$app\n$phone\nAndroid ${Build.VERSION.RELEASE}"
+    val waits = remember { StreamResolver.lately.joinToString("\n") }
+    val whole = "${text.trim()}\n\n$app\n$phone\nAndroid ${Build.VERSION.RELEASE}" + if (waits.isEmpty()) "" else "\nSongs found in:\n$waits"
     ReportPage(
         text, { text = it.take(3000) }, remember(picture) { picture?.asImageBitmap() }, { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, { picture = null },
-        app, phone, Build.VERSION.RELEASE, contentPadding,
+        app, phone, Build.VERSION.RELEASE, waits, contentPadding,
         onPost = {
             val title = text.trim().lineSequence().first().let { if (it.length > 70) it.take(67).trimEnd() + "…" else it }
             val to = Uri.parse("https://github.com/Sumit20079/VelvetPlay/issues/new").buildUpon().appendQueryParameter("title", title).appendQueryParameter("body", whole).build()
