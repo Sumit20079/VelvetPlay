@@ -74,6 +74,10 @@ func main() {
 	// WebSocket endpoint
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)
 
+	// The connector: the phone's own socket, and where an assistant asks it things
+	mux.HandleFunc("GET /ws/phone", handlePhone)
+	mux.HandleFunc("/c/{address}/mcp", handleConnector(newConnector()))
+
 	handler := corsMiddleware(mux)
 
 	addr := fmt.Sprintf("0.0.0.0:%d", config.Port)

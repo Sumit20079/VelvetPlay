@@ -63,6 +63,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -322,8 +323,14 @@ fun Modifier.velvetPage(tint: Tint = LocalTint.current, full: Boolean = false): 
     }
 }
 
-/** Fades the picture out from [from] of its height to its foot, into whatever is behind it. */
-fun Modifier.melt(from: Float = .45f): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+/**
+ * From this width a cover stands at the end of the page with its words beside it. Across the whole of
+ * a tablet on its side, a square cover would be cut down to a strip of itself.
+ */
+internal val WIDE_PAGE = 840.dp
+
+/** Fades the picture out from [from] of its height to its foot, into whatever is behind it; [beside] fades the edge its words are on too. */
+fun Modifier.melt(from: Float = .45f, beside: Boolean = false): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         drawRect(
@@ -334,6 +341,11 @@ fun Modifier.melt(from: Float = .45f): Modifier = graphicsLayer { compositingStr
             ),
             blendMode = BlendMode.DstIn,
         )
+        if (beside) {
+            val fade = arrayOf(0f to Color.Transparent, .16f to Color.Black.copy(alpha = .14f), .4f to Color.Black.copy(alpha = .68f), .58f to Color.Black.copy(alpha = .94f), .72f to Color.Black)
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            drawRect(Brush.horizontalGradient(*fade, startX = if (rtl) size.width else 0f, endX = if (rtl) 0f else size.width), blendMode = BlendMode.DstIn)
+        }
     }
 
 /** Covers turned down for a dark room. */

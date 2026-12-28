@@ -53,6 +53,7 @@ sealed interface AppRoute {
     data object Report : Own
     data class Guess(val round: com.music.velvet.Round? = null) : Own
     data object Sky : Own
+    data object Connector : Own
 
     /** A Library shelf's "Show all" — its own cards laid out again as a grid. */
     data class LibraryShowAll(val shelf: HomeShelf) : AppRoute

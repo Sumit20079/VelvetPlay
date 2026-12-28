@@ -3,6 +3,8 @@ package com.music.velvet.ui
 import com.music.bitchord.sharedui.resources.card_songs_format
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.CircularProgressIndicator
@@ -94,8 +96,11 @@ fun PageTop(
 ) {
     val tint = LocalTint.current
     Column(modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
-            Box(Modifier.fillMaxWidth().height(pictureHeight).grown(id).underBar(picture).melt(.42f)) {
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+            val wide = maxWidth >= WIDE_PAGE
+            // As tall as it was, and beside the words instead of behind them.
+            val frame = if (wide) Modifier.align(Alignment.TopEnd).height(pictureHeight).aspectRatio(1.5f) else Modifier.fillMaxWidth().height(pictureHeight)
+            Box(frame.grown(id).underBar(picture).melt(.42f, wide)) {
                 if (picture == null) {
                     Scene(title, Modifier.matchParentSize())
                     Icon(icon, null, Modifier.align(Alignment.Center).size(96.dp), Color.White.copy(alpha = .55f))
@@ -106,7 +111,7 @@ fun PageTop(
                 }
             }
             // Beside the still, not inside its layer: a video's own surface takes no mask, so it melts itself.
-            moving?.invoke(Modifier.fillMaxWidth().height(pictureHeight))
+            moving?.invoke(frame)
             Column(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = pictureHeight * .5f)) {
                 // Long names step down a size instead of being cut.
                 val style = if (title.length > 26) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium

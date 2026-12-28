@@ -1,8 +1,11 @@
 package com.music.velvet
 
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.FlowRow
 import com.music.bitchord.data.model.TopPickMood
+import com.music.velvet.ui.ConnectorPage
+import com.music.velvet.ui.Reach
 import com.music.velvet.ui.Scene
 import com.music.velvet.ui.WakePage
 import com.music.velvet.ui.WakeRing
@@ -197,6 +200,16 @@ class ShotTest {
     @Test fun sideways() = shot("sideways", w = 915, h = 412) { OldPlayerShot(SONGS[0], 915, 412) }
     @Test fun videoSideways() = shot("video-sideways", w = 915, h = 412) { OldPlayerShot(SONGS[4].copy(isVideo = true), 915, 412) }
 
+    /** A tablet, on its side and upright. */
+    @Test fun tablet() = listOf("wide" to (1280 to 800), "tall" to (800 to 1280)).forEach { (name, size) ->
+        val (w, h) = size
+        shot("tab-home-$name", w = w, h = h, frames = 30) { HomeShot() }
+        shot("tab-library-$name", w = w, h = h, frames = 30) { LibraryShot() }
+        shot("tab-search-$name", w = w, h = h, frames = 30) { SearchShot("river") }
+        shot("tab-album-$name", w = w, h = h, frames = 30) { PageShot(artist = false) }
+        shot("tab-artist-$name", w = w, h = h, frames = 30) { PageShot(artist = true) }
+        shot("tab-player-$name", w = w, h = h, frames = 30) { PlayerShot(null, 1, Look.VELVET, wide = w > h) }
+    }
     @Test fun home() = shot("home") { HomeShot() }
     @Test fun homeOffline() = shot("home-offline", w = 360, h = 800) { HomeShot(offline = true) }
     @Test fun scenes() = shot("scenes", w = 720, h = 720) {
@@ -349,6 +362,7 @@ class ShotTest {
         page("sky-off", 1) { SkyPage(false, {}, null, false, false, false, false, {}, {}, Sky.entries.toSet(), {}, null, it) {} }
         page("sky-type", 1) { SkyPage(true, {}, null, false, false, false, true, {}, {}, Sky.entries.toSet(), {}, null, it) {} }
     }
+    @Test fun connector() { page("connector", 2, h = 1420) { ConnectorPage(true, Reach.READY, it, {}, {}, {}) }; page("connector-off", 2) { ConnectorPage(false, Reach.OFF, it, {}, {}, {}) } }
     @Test fun logo() {
         val photo = org.jetbrains.skia.Image.makeFromEncoded(File("/tmp/covers/neon.png").readBytes()).toComposeImageBitmap()
         page("logo", 5, 1150) { LogoPage(photo, Crop(1.3f, .05f, 0f), {}, "My music", {}, true, {}, false, it, {}, {}) }
@@ -621,7 +635,7 @@ private fun SearchShot(query: String) = Themed(SONGS[2]) {
 private fun BoxScope.ShotDock(selected: Int) = Dock(
     tabs = listOf(DockTab(0, "Home", Icons.Rounded.Home), DockTab(4, "Search", Icons.Rounded.Search), DockTab(3, "Library", Icons.Rounded.LibraryMusic)),
     selected = selected, onSelect = {}, onReselect = {}, song = SONGS[1], isPlaying = true, isLoading = false, progress = { .32f },
-    onPlayPause = {}, onExpand = {}, modifier = Modifier.align(Alignment.BottomCenter),
+    onPlayPause = {}, onExpand = {}, modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH),
 )
 
 @Composable

@@ -836,4 +836,27 @@
     <string name="loop_normal">Normal</string>
     <string name="loop_again">From the start</string>
     <string name="loop_here">Start it here</string>
+    <string name="connector">Play with Claude</string>
+    <string name="connector_off">Ask, and it plays</string>
+    <string name="connector_off_detail">Let Claude find songs, play them here and make playlists for you.</string>
+    <string name="connector_connecting">Connecting</string>
+    <string name="connector_connecting_detail">The first time can take a minute.</string>
+    <string name="connector_ready">Ready</string>
+    <string name="connector_ready_detail">Claude can reach this phone while Velvet Play is open or playing.</string>
+    <string name="connector_allow">Let Claude play music here</string>
+    <string name="connector_allow_detail">It can also see what is on and what is in your Library</string>
+    <string name="connector_setup">Set it up once</string>
+    <string name="connector_step_1">Copy your private link.</string>
+    <string name="connector_copy">Copy link</string>
+    <string name="connector_copied">Copied</string>
+    <string name="connector_step_2">In Claude, open Connectors and add a custom connector.</string>
+    <string name="connector_step_3">Paste the link. Leave sign-in empty.</string>
+    <string name="connector_keep">Anyone who has this link can play music here, so don't share it.</string>
+    <string name="connector_asks">Then ask it things like</string>
+    <string name="connector_ask_1">"Play something for a rainy evening"</string>
+    <string name="connector_ask_2">"Make a playlist of 90s Bengali rock"</string>
+    <string name="connector_ask_3">"What song is this?"</string>
+    <string name="connector_new">Make a new link</string>
+    <string name="connector_new_sure">Tap again to make it</string>
+    <string name="connector_new_detail">The old one stops working</string>
 </resources>

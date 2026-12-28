@@ -1747,6 +1747,7 @@
     <string translatable="false" name="trip_waits">Packing starts when you are on Wi-Fi</string>
     <string translatable="false" name="trip_started">Packing your songs</string>
     <string translatable="false" name="cleaned_size">Freed %1$s</string>
+    <string translatable="false" name="connector">Play with Claude</string>
     <string translatable="false" name="report">Report a problem</string>
     <string translatable="false" name="report_picture">A link can\'t carry a picture. Add your screenshot on the GitHub page.</string>
     <string translatable="false" name="report_copied">Copied</string>

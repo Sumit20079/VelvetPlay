@@ -153,6 +153,7 @@ fun OwnPage(route: AppRoute.Own, host: OwnHost, contentPadding: PaddingValues) {
         is AppRoute.Songs -> StationHost(route.from, host, contentPadding)
         is AppRoute.Guess -> GuessHost(route.round, host, contentPadding)
         AppRoute.Sky -> SkyHost(host, contentPadding)
+        AppRoute.Connector -> ConnectorHost(contentPadding)
         AppRoute.Focus -> FocusHost(host, contentPadding)
         AppRoute.AutoSave -> AutoSaveHost(contentPadding)
         AppRoute.Widgets -> WidgetsPage(contentPadding)

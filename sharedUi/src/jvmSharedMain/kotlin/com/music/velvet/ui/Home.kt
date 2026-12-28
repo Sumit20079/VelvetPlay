@@ -11,6 +11,7 @@ import com.music.bitchord.sharedui.resources.recap
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.AutoAwesome
 import com.music.bitchord.sharedui.resources.mini
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.music.bitchord.data.model.artworkAt
 import com.music.velvet.Smart
@@ -330,7 +331,8 @@ private fun heroCards(
 @Composable
 private fun Hero(cards: List<HeroCard>, waiting: Boolean, starting: String?, current: Song?, isPlaying: Boolean) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val height = (maxWidth * 1.3f).coerceAtMost(560.dp)
+        val wide = maxWidth >= WIDE_PAGE
+        val height = if (wide) 400.dp else (maxWidth * 1.3f).coerceAtMost(560.dp)
         if (cards.isEmpty()) {
             Scene("velvet", Modifier.fillMaxWidth().height(if (waiting) height else 150.dp).melt())
             return@BoxWithConstraints
@@ -338,7 +340,7 @@ private fun Hero(cards: List<HeroCard>, waiting: Boolean, starting: String?, cur
         val pager = rememberPagerState { cards.size }
         Sideways { HorizontalPager(pager, Modifier.height(height), key = { it }) { page ->
             val card = cards[page]
-            HeroPage(card, card.source != null && card.source == starting, isPlaying && card.source != null && (card.source == current?.playbackSourceId || card.source == current?.videoId))
+            HeroPage(card, wide, card.source != null && card.source == starting, isPlaying && card.source != null && (card.source == current?.playbackSourceId || card.source == current?.videoId))
         } }
         if (cards.size > 1) {
             Row(
@@ -358,7 +360,7 @@ private fun Hero(cards: List<HeroCard>, waiting: Boolean, starting: String?, cur
 }
 
 @Composable
-private fun HeroPage(card: HeroCard, starting: Boolean, playing: Boolean) {
+private fun HeroPage(card: HeroCard, wide: Boolean, starting: Boolean, playing: Boolean) {
     val tint = LocalTint.current
     val art = card.images.firstOrNull()
     val spot = remember { Spot() }
@@ -366,8 +368,8 @@ private fun HeroPage(card: HeroCard, starting: Boolean, playing: Boolean) {
     val apart = Style.worn == Shade.BLACK
     val shape = if (apart) RoundedCornerShape(40.dp) else RectangleShape
     Box(Modifier.fillMaxSize().spot(spot).opens(card.opens, spot, 0.dp, art.artworkAt(1080)).longPressMenuClickable(card.onClick, card.onLongPress)) {
-        val place = if (apart) Modifier.fillMaxSize().statusBarsPadding().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = HERO_WORDS) else Modifier.fillMaxSize().underBar(art).melt(.4f)
-        if (art == null) Scene(card.title, place.clip(shape)) else Cover(art, 1080, place, shape)
+        val place = if (wide) Modifier.align(Alignment.TopEnd).fillMaxHeight().aspectRatio(1.5f).underBar(art).melt(.55f, beside = true) else if (apart) Modifier.fillMaxSize().statusBarsPadding().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = HERO_WORDS) else Modifier.fillMaxSize().underBar(art).melt(.4f)
+        if (art == null) Scene(card.title, place.clip(shape)) else Cover(art, 1080, place, if (wide) RectangleShape else shape)
         Row(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 24.dp),
             verticalAlignment = Alignment.Bottom,

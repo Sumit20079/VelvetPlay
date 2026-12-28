@@ -119,6 +119,7 @@ fun Library(
     Arrives(ready = wall.isNotEmpty()) { PullToRefresh(refreshing, onRefresh, pullState) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val columns = (maxWidth / 190.dp).toInt().coerceIn(2, 5)
+            val abreast = if (maxWidth >= WIDE_PAGE) links.size.coerceIn(1, 5) else 2
             LazyColumn(
                 Modifier.fillMaxSize(),
                 listState,
@@ -135,7 +136,7 @@ fun Library(
                 }
                 item(key = "places") {
                     Column(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp), Arrangement.spacedBy(8.dp)) {
-                        links.chunked(2).forEach { pair ->
+                        links.chunked(abreast).forEach { pair ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 pair.forEach { link -> Place(link, Modifier.weight(1f)) { onLinkClick(link.item) } }
                                 // An odd one out runs the whole width instead of leaving a hole.

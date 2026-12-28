@@ -111,3 +111,13 @@ var (
 	PresencePingsPerMinute  = getInt("JAM_PRESENCE_PINGS_PER_MINUTE", 20)
 	PresenceRateLimitMaxIPs = getInt("JAM_PRESENCE_RATE_LIMIT_MAX_IPS", 100000)
 )
+
+// The connector (see connector.go). A phone counts while its app is open or playing.
+var (
+	ConnectorMaxPhones       = getInt("VELVET_CONNECTOR_MAX_PHONES", 300)
+	ConnectorAsksPerMinute   = getInt("VELVET_CONNECTOR_ASKS_PER_MINUTE", 60)
+	ConnectorPhonesPerMinute = getInt("VELVET_CONNECTOR_PHONES_PER_MINUTE", 30)
+	ConnectorAnswerMs        = getInt("VELVET_CONNECTOR_ANSWER_MS", 25000)
+	ConnectorAnswerMaxBytes  = int64(getInt("VELVET_CONNECTOR_ANSWER_MAX_BYTES", 64*1024))
+	ConnectorIdleMs          = getInt("VELVET_CONNECTOR_IDLE_MS", 120000)
+)
