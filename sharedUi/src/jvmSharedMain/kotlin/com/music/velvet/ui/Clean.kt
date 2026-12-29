@@ -175,6 +175,24 @@ private fun BareHeart(status: LikeStatus, onToggle: () -> Unit) {
     }
 }
 
+/** Film's song: one small line of it, for the picture to have the rest. */
+@Composable
+internal fun FilmTitle(song: Song, canLike: Boolean, likeStatus: LikeStatus, onToggleLike: () -> Unit, onOpenArtist: (String?, String) -> Unit, onMenu: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Turn(song, Modifier.weight(1f).padding(end = 10.dp)) { now ->
+            Column {
+                Text(now.title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ArtistCreditsMarquee(
+                    now.artist, credits = remember(now.artist, now.artists, now.artistId) { artistCredits(now.artist, now.artists, now.artistId) },
+                    style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = .78f), onOpenArtist = onOpenArtist,
+                )
+            }
+        }
+        if (canLike) BareHeart(likeStatus, onToggleLike)
+        Bare(Icons.Rounded.MoreHoriz, stringResource(Res.string.more), 27.dp, SOFT, onClick = onMenu)
+    }
+}
+
 /** The one row of Quiet, and of Print while its words or its queue are open. */
 @Composable
 internal fun OneRow(

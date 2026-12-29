@@ -57,6 +57,17 @@ import com.music.bitchord.sharedui.resources.connector_setup
 import com.music.bitchord.sharedui.resources.connector_step_1
 import com.music.bitchord.sharedui.resources.connector_step_2
 import com.music.bitchord.sharedui.resources.connector_step_3
+import com.music.bitchord.sharedui.resources.connector_claude
+import com.music.bitchord.sharedui.resources.connector_claude_how
+import com.music.bitchord.sharedui.resources.connector_gemini
+import com.music.bitchord.sharedui.resources.connector_gemini_how
+import com.music.bitchord.sharedui.resources.connector_grok
+import com.music.bitchord.sharedui.resources.connector_grok_how
+import com.music.bitchord.sharedui.resources.connector_chatgpt
+import com.music.bitchord.sharedui.resources.connector_chatgpt_how
+import com.music.bitchord.sharedui.resources.connector_local
+import com.music.bitchord.sharedui.resources.connector_local_how
+import com.music.bitchord.sharedui.resources.connector_where
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -64,7 +75,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Whether the assistant could reach this phone now. */
 enum class Reach { OFF, CONNECTING, READY }
 
-/** Letting Claude play music here: whether it may, the link it needs, and what to do with it. */
+/** Letting an AI app play music here: whether it may, the link it needs, and what to do with it. */
 @Composable
 fun ConnectorPage(on: Boolean, reach: Reach, contentPadding: PaddingValues, onOn: (Boolean) -> Unit, onCopy: () -> Unit, onNew: () -> Unit) {
     val tint = LocalTint.current
@@ -98,6 +109,13 @@ fun ConnectorPage(on: Boolean, reach: Reach, contentPadding: PaddingValues, onOn
                         Step(2, stringResource(Res.string.connector_step_2))
                         Step(3, stringResource(Res.string.connector_step_3))
                     }
+                }
+                SettingBlock(stringResource(Res.string.connector_where)) {
+                    SettingRow(stringResource(Res.string.connector_claude), detail = stringResource(Res.string.connector_claude_how))
+                    SettingRow(stringResource(Res.string.connector_gemini), detail = stringResource(Res.string.connector_gemini_how))
+                    SettingRow(stringResource(Res.string.connector_grok), detail = stringResource(Res.string.connector_grok_how))
+                    SettingRow(stringResource(Res.string.connector_chatgpt), detail = stringResource(Res.string.connector_chatgpt_how))
+                    SettingRow(stringResource(Res.string.connector_local), detail = stringResource(Res.string.connector_local_how))
                 }
                 SettingBlock(stringResource(Res.string.connector_asks)) {
                     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {

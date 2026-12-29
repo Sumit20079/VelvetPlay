@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player
 
+import com.music.velvet.BlackBars
+import androidx.core.graphics.createBitmap
+import androidx.compose.runtime.mutableFloatStateOf
 import com.music.bitchord.data.YtMusicRepository
 import android.content.Context
 import android.view.TextureView
@@ -786,6 +789,25 @@ internal fun AndroidMusicVideo(
         label = "musicVideoAlpha",
     )
 
+    // Filling the phone, bars that are part of the video would stand out as bars across it: they are pushed outside.
+    var zoom by remember(videoId) { mutableFloatStateOf(1f) }
+    LaunchedEffect(view, videoId, rendered, fit) {
+        val seen = view
+        if (fit || !rendered || seen == null) return@LaunchedEffect
+        val bars = BlackBars()
+        val small = createBitmap(BAR_LOOK_WIDTH, BAR_LOOK_HEIGHT)
+        val pixels = IntArray(BAR_LOOK_WIDTH * BAR_LOOK_HEIGHT)
+        repeat(BAR_LOOKS) { look ->
+            delay(if (look < 6) 500L else 4_000L)
+            if (!seen.isAvailable) return@repeat
+            seen.getBitmap(small)
+            small.getPixels(pixels, 0, BAR_LOOK_WIDTH, 0, 0, BAR_LOOK_WIDTH, BAR_LOOK_HEIGHT)
+            bars.see(pixels, BAR_LOOK_WIDTH)
+            zoom = bars.zoom
+        }
+    }
+    val zoomed by animateFloatAsState(zoom, tween(400), label = "musicVideoZoom")
+
     Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { context ->
@@ -801,7 +823,7 @@ internal fun AndroidMusicVideo(
                     view = this
                 }
             },
-            update = { it.alpha = alpha },
+            update = { it.alpha = alpha; it.scaleX = zoomed; it.scaleY = zoomed },
             onRelease = { if (view === it) view = null },
             // The picture at its own shape: letterboxed into the bounds, or
             // overflowing them and cropped by the clip above.
@@ -827,3 +849,8 @@ internal fun AndroidMusicVideo(
         )
     }
 }
+
+/** How small a picture is enough to find black bars in, and how often it is looked at: sooner at first, then now and then. */
+private const val BAR_LOOK_WIDTH = 24
+private const val BAR_LOOK_HEIGHT = 120
+private const val BAR_LOOKS = 14

@@ -31,7 +31,7 @@ internal fun FilmPicture(song: Song, art: String?, moving: (@Composable (Modifie
         moving?.invoke(Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().drawBehind {
-                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = .5f), .15f to Color.Transparent, .34f to Color.Transparent, .52f to Color.Black.copy(alpha = .4f), .74f to Color.Black.copy(alpha = .68f), 1f to Color.Black.copy(alpha = .9f)))
+                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = .4f), .1f to Color.Transparent, .6f to Color.Transparent, .78f to Color.Black.copy(alpha = .5f), 1f to Color.Black.copy(alpha = .86f)))
                 if (shade > 0f) drawRect(Color.Black, alpha = shade)
             },
         )

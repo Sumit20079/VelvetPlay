@@ -362,7 +362,7 @@ class ShotTest {
         page("sky-off", 1) { SkyPage(false, {}, null, false, false, false, false, {}, {}, Sky.entries.toSet(), {}, null, it) {} }
         page("sky-type", 1) { SkyPage(true, {}, null, false, false, false, true, {}, {}, Sky.entries.toSet(), {}, null, it) {} }
     }
-    @Test fun connector() { page("connector", 2, h = 1420) { ConnectorPage(true, Reach.READY, it, {}, {}, {}) }; page("connector-off", 2) { ConnectorPage(false, Reach.OFF, it, {}, {}, {}) } }
+    @Test fun connector() { page("connector", 2, h = 1900) { ConnectorPage(true, Reach.READY, it, {}, {}, {}) }; page("connector-off", 2) { ConnectorPage(false, Reach.OFF, it, {}, {}, {}) } }
     @Test fun logo() {
         val photo = org.jetbrains.skia.Image.makeFromEncoded(File("/tmp/covers/neon.png").readBytes()).toComposeImageBitmap()
         page("logo", 5, 1150) { LogoPage(photo, Crop(1.3f, .05f, 0f), {}, "My music", {}, true, {}, false, it, {}, {}) }

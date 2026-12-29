@@ -204,6 +204,11 @@ internal fun VideoLoadingBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+/** Only full screen, bare, over a video that fills the phone. Its quality is asked for from there. */
+@Composable
+internal fun FillButton(onFill: () -> Unit, modifier: Modifier = Modifier) =
+    BlockButton(Icons.Rounded.Fullscreen, stringResource(Res.string.full_screen), onFill, modifier.size(46.dp), Color.Transparent, iconSize = 28.dp)
+
 /**
  * The two glass boxes in a music video's top-right corner: the quality box —
  * the web player's VideoQuality, which reads the rendition on screen and opens

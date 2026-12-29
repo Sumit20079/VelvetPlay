@@ -263,6 +263,7 @@ internal fun Player(
     }
     val title: @Composable () -> Unit = title@{
         SkipOffer(song)
+        if (film) return@title FilmTitle(song, canLike, likeStatus, onToggleLike, onOpenArtist, onOpenMenu)
         if (clean) return@title CleanTitle(look, song, canLike, likeStatus, onToggleLike, onOpenArtist) { play(82.dp) }
         Title(song, canLike, likeStatus, onToggleLike, onOpenArtist, look, sideways)
         if (look != Look.MINIMAL) LyricLineNow(song, lyrics, lyricsUnavailable, position, isPlaying, durationMs) { toggle(Pane.LYRICS) }
@@ -280,6 +281,12 @@ internal fun Player(
                     OneRow(pane, canPrevious, !locked && hasNext, previous, next, ::toggle) { play(92.dp) }
                 }
             }
+            return@controls
+        }
+        if (film) {
+            Spacer(Modifier.height(4.dp))
+            Seek(song, position, durationMs, isLoading, locked, onSeekFraction, onOutput, thickness = 3.dp, inline = true)
+            OneRow(pane, canPrevious, !locked && hasNext, previous, next, ::toggle) { play(68.dp) }
             return@controls
         }
         // The smallest look keeps the rest out of sight until asked, and brings it out with a page open.
@@ -399,7 +406,8 @@ internal fun Player(
                     AnimatedVisibility(clean && pane == Pane.COVER, enter = fadeIn(tween(260, 90)), exit = fadeOut(tween(120))) {
                         CleanTop(look, song, onClose, onSource, onOpenMenu, Modifier.padding(top = top + 6.dp))
                     }
-                    if (corner != null && pane == Pane.COVER) corner(Modifier.align(Alignment.TopEnd).padding(top = top + 22.dp, end = 18.dp))
+                    if (film && pane == Pane.COVER) OutputIcon(onOutput, Modifier.align(Alignment.TopStart).padding(top = top + 10.dp, start = 14.dp))
+                    if (corner != null && pane == Pane.COVER) corner(Modifier.align(Alignment.TopEnd).padding(top = top + 10.dp, end = 14.dp))
                     if (!clean || pane != Pane.COVER) Box(
                         Modifier.align(Alignment.TopCenter).padding(top = top + 6.dp).size(46.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .55f)),
                     )
@@ -657,6 +665,18 @@ internal fun Seek(
             )
         }
     }
+}
+
+/** Where the song is heard, as an icon alone: over a picture there is no room for its name. */
+@Composable
+private fun OutputIcon(onClick: () -> Unit, modifier: Modifier) {
+    val haptics = rememberHaptics()
+    val device = PlayerPlatform.host.rememberAudioOutputs().firstOrNull { it.isActive }
+    val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
+    BlockButton(
+        if (cast.connectedName != null) Icons.Rounded.Cast else device?.let(::iconFor) ?: Icons.Rounded.Headphones, stringResource(Res.string.audio_output),
+        { haptics.play(Haptic.Select); onClick() }, modifier.size(46.dp), Color.Transparent, iconSize = 24.dp,
+    )
 }
 
 /** What the music comes out of, by its name, and the way to change it. */

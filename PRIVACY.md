@@ -1,6 +1,6 @@
 # Privacy
 
-Velvet Play has no analytics and no automatic crash reporting. It has one small server of its own, used only for Listen Together and Play with Claude.
+Velvet Play has no analytics and no automatic crash reporting. It has one small server of its own, used only for Listen Together and Play with AI.
 
 The app connects directly to:
 
@@ -9,7 +9,7 @@ The app connects directly to:
 - **GitHub**, to check for updates and to download the audio models that Automix uses.
 - **Shazam's song finder**, only while you use "What's this song?". The sound becomes a short fingerprint on your phone, and only that is sent, with no account and no location.
 - **Velvet Play's Listen Together server**, only while you are in a party. It receives the name and picture you show in the party, the songs in its queue and where in the song everyone is, so that it can pass them on to the others in it.
-- **The same server again, for Play with Claude**, only while you have it switched on. It passes your assistant's questions to your phone and your phone's answers back: searches, what is playing, and the songs and playlists in your Library when it asks for them. It keeps none of it. What your assistant does with the answers is up to the assistant.
+- **The same server again, for Play with AI**, only while you have it switched on. It passes your assistant's questions to your phone and your phone's answers back: searches, what is playing, and the songs and playlists in your Library when it asks for them. It keeps none of it. What your assistant does with the answers is up to the assistant.
 - **Open-Meteo**, a weather service, only if you turn on Rain songs. It receives the city you typed, or your rough location if you chose that.
 - **Services you turn on yourself**, such as Last.fm, ListenBrainz, Discord, Spotify import, network drives or a Listen Together server.
 

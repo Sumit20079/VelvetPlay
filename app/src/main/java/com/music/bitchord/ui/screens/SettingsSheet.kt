@@ -608,7 +608,7 @@ fun SettingsScreen(
                 val focusTitle = stringResource(R.string.focus_channel)
                 row(focusTitle, "study", "pomodoro", "timer") { SettingsRow(Icons.Rounded.Timer, focusTitle, onClick = { onOpen(AppRoute.Focus) }) }
                 val connectorTitle = stringResource(R.string.connector)
-                row(connectorTitle, "claude", "ai", "assistant", "mcp", "connector") { SettingsRow(Icons.Rounded.Link, connectorTitle, onClick = { onOpen(AppRoute.Connector) }) }
+                row(connectorTitle, "claude", "chatgpt", "gemini", "grok", "ai", "assistant", "mcp", "connector") { SettingsRow(Icons.Rounded.Link, connectorTitle, onClick = { onOpen(AppRoute.Connector) }) }
                 val listenTogetherTitle = stringResource(R.string.listen_together)
                 row(listenTogetherTitle, "jam", "party", "sync", "friends") {
                     SettingsRow(

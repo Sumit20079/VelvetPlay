@@ -233,16 +233,13 @@ private fun CleanPreview(look: Look, art: String?) {
 private fun FilmPreview(art: String?) = Box(Modifier.fillMaxSize()) {
     Cover(art, 400, Modifier.fillMaxSize(), RectangleShape)
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(.35f to Color.Transparent, 1f to Color.Black.copy(alpha = .85f))).padding(14.dp), Arrangement.Bottom) {
-        Bar(.62f, 9, Color.White)
-        Spacer(Modifier.height(6.dp))
-        Bar(.4f, 6, LocalTint.current.accent)
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(6.dp)) {
-            val glass = Color.White.copy(alpha = .22f)
-            Box(Modifier.size(22.dp, 26.dp).clip(RoundedCornerShape(8.dp)).background(glass))
-            Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(9.dp)).background(LocalTint.current.accent))
-            Box(Modifier.size(22.dp, 26.dp).clip(RoundedCornerShape(8.dp)).background(glass))
+        Bar(.5f, 6, Color.White)
+        Spacer(Modifier.height(5.dp))
+        Bar(.32f, 4, Color.White.copy(alpha = .6f))
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+            val soft = Color.White.copy(alpha = .5f)
+            Dot(7, soft); Dot(10, Color.White); Dot(24, LocalTint.current.accent); Dot(10, Color.White); Dot(7, soft)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(5.dp)) { repeat(4) { Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = .16f))) } }
     }
 }
 

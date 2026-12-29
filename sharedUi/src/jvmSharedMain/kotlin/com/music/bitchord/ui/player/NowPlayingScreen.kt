@@ -324,7 +324,7 @@ fun NowPlayingScreen(
         },
         overlays = overlays,
         sideways = sideways,
-        corner = if (film && video) { { VideoCornerControls(fullscreen = false, onToggleFullscreen = fill, onOpenQuality = { drawer = Drawer.QUALITY }, modifier = it) } } else null,
+        corner = if (film && video) { { FillButton(fill, it) } } else null,
         video = if (video && !film) { { room -> VideoPicture(song, room, fill) { drawer = Drawer.QUALITY } } } else null,
         moving = when {
             film && video -> { m -> MusicVideoSurface(song.videoId, m, fit = false) }
